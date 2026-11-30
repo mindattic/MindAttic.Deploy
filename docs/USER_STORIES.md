@@ -90,12 +90,12 @@ Dependency-ordered toward the headline goal (every status above provable):
 | M.DPLY-T39 | 2026-11-26 | feature | closed | MindAttic.Deploy: adopt (or confirm) the shared run menu over deploy-lib.ps1, run Redeploy, and confirm its exe lands and starts at R:\MindAttic\Apps\MindAttic.Deploy\Debug and \Release; repoint anything in the repo still naming an old deploy path. Outcome: both builds exist under R: and launch | already done: c6da244; R:\MindAttic\Apps\MindAttic.Deploy\{Debug,Release}\MindAttic.Deploy.exe present |
 | M.DPLY-T40 | 2026-11-27 | fix | closed | projects.json's preDeploy hook for gadfly still points at tools\deploy-azure.ps1, deleted by GAD-T804's Azure-decommission cleanup; drop or disable that hook entry | 49a88f9 |
 | M.DPLY-T41 | 2026-11-27 | chore | closed | Portfolio reset (MAT-T324): release charter (docs/RELEASE.md, one milestone), bible, and triage of every open ticket into epic>feature>task for: MindAttic.Deploy, MindAttic.Scheduler, MindAttic.Launcher, MindAttic.Psst | MindAttic.Deploy 33aa88f, MindAttic.Scheduler e08b4b7, MindAttic.Launcher bf16082, MindAttic.Psst ee03d89 |
-| M.DPLY-T42 | 2026-11-27 | feature | open | Only real, reachable deploy targets are enabled in projects.json, and the sites pipeline is proven clean by dry runs (docs/RELEASE.md). | — |
-| M.DPLY-T43 | 2026-11-27 | feature | open | Every apps[] entry that deploys to Azure App Service (decommissioned, MAT-T297) or to a missing/archived repo is disabled with a disabledNote. | — |
+| M.DPLY-T42 | 2026-11-27 | feature | open | Every enabled deploy target is real and deploys cleanly: dead targets are off, the sites pipeline is proven, each run is traceable in the family log, and the docs describe the tool as it is | — |
+| M.DPLY-T43 | 2026-11-27 | feature | open | Only live, reachable targets are enabled in the registry | — |
 | M.DPLY-T44 | 2026-11-27 | feature | open | The root-site and linked-group pipeline and the apps listing finish clean dry runs. | — |
-| M.DPLY-T45 | 2026-11-27 | feature | open | The CLI logs to the family log and README/BIBLE describe the tool as it is after the Azure decommission. | — |
-| M.DPLY-T46 | 2026-11-27 | feature | open | MindAttic.Deploy CLI entry points write to MindAttic.Log like the rest of the family. | — |
-| M.DPLY-T47 | 2026-11-27 | feature | open | docs/overview.md and docs/BIBLE.md state current truth. | — |
+| M.DPLY-T45 | 2026-11-27 | feature | wont-do | The CLI logs to the family log and README/BIBLE describe the tool as it is after the Azure decommission. | MAT-T462: bucket epic dissolved; M.DPLY-T46 moved to M.DPLY-T42, docs to M.DPLY-T77 |
+| M.DPLY-T46 | 2026-11-27 | feature | open | Every deploy run is traceable in the family log (MindAttic.Log owns logging) | — |
+| M.DPLY-T47 | 2026-11-27 | feature | wont-do | docs/overview.md and docs/BIBLE.md state current truth. | MAT-T462: docs bucket; M.DPLY-T12 moved to M.DPLY-T77 |
 | M.DPLY-T48 | 2026-11-27 | chore | open | projects.json: set disabled:true with a disabledNote citing the Azure decommission (MAT-T297) on prose, taxratecollector, thinktank, tutor and ideacms (all deploy via azure-deploy.yml to Azure App Service), so npm run deploy -- --apps lists no Azure target as deployable. | — |
 | M.DPLY-T49 | 2026-11-27 | chore | open | Run npm run deploy -- --sites --dry-run and npm run deploy -- --apps --dry-run; fix any [FAIL] line (under its own fix ticket if not trivial) and note the clean output on this ticket. | — |
 | M.DPLY-T50 | 2026-11-29 | feature | closed | Replace the README-rendered GitHub Page with a marketing brochure (.github/brochure.json, shared Agency generator, MAT-T356) | 4a7cc38 |
@@ -116,12 +116,13 @@ Dependency-ordered toward the headline goal (every status above provable):
 | M.DPLY-T65 | 2026-11-30 | feature | closed | App mode runs preDeploy, stages, commits and pushes the branch | built |
 | M.DPLY-T66 | 2026-11-30 | feature | closed | npm run deploy -- --app <slug> runs its hooks, commits the staged paths and pushes the branch that fires its workflow | built: src/deploy.js runAppMode/deployOneApp |
 | M.DPLY-T67 | 2026-11-30 | feature | closed | A disabled app prints its disabledNote and exits 0 | built: src/deploy.js, BIBLE M.DPLY-LAW-5; 49a88f9 |
-| M.DPLY-T68 | 2026-11-30 | feature | open | Apps deploy again through the MindAttic server's pipeline, the Node front door reads the Vault, and the engine's plain modes are tested | — |
+| M.DPLY-T68 | 2026-11-30 | feature | open | Apps deploy to the MindAttic server again, from a tool that reads every secret from the Vault and whose engine is proven by tests | — |
 | M.DPLY-T69 | 2026-11-30 | feature | open | apps[] targets that have a server deploy workflow are enabled again | — |
 | M.DPLY-T70 | 2026-11-30 | feature | open | Each app whose repo has the MindAttic server deploy workflow (MAT-T236) gets an enabled apps[] entry; the rest stay disabled with a note | — |
 | M.DPLY-T71 | 2026-11-30 | feature | open | npm run deploy resolves the FTP credential from the Vault too | — |
 | M.DPLY-T72 | 2026-11-30 | feature | open | src/deploy.js resolves the FTP credential from %APPDATA%\MindAttic\Ftp\ftp.json before the env var, so secrets/ftp.json can be removed | — |
-| M.DPLY-T73 | 2026-11-30 | feature | open | node:test covers the plain site and app modes (RFC 0001 option 1) | — |
+| M.DPLY-T73 | 2026-11-30 | feature | open | The deploy engine's site and app modes are proven by automated tests | — |
 | M.DPLY-T74 | 2026-11-30 | feature | open | expandFiles, stampIndex idempotency, substitute and the app-mode staging are exported and covered by node:test with no network | — |
 | M.DPLY-T75 | 2026-11-30 | feature | open | Docs current and the owner deploys an app end to end | — |
 | M.DPLY-T76 | 2026-11-30 | feature | open | docs/ and the BIBLE describe 2.0; the owner deploys one app and one root site from the CLI | — |
+| M.DPLY-T77 | 2026-11-30 | feature | open | MS-48 closes: the docs describe the tool as it is, and the owner deploys the live sites from it | — |

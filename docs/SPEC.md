@@ -10,6 +10,9 @@ status: living
 > in the tree. `docs/RELEASE.md` says which part of this the current milestone delivers.
 
 ## 1. Product definition
+In `docs/ECOSYSTEM.md` MindAttic.Deploy owns the **shipping** concern for sites and hosted apps (beside each repo's
+`run.ps1`, which installs apps to R:).
+
 MindAttic.Deploy is the owner's one deploy tool: a single registry (`projects.json`) and a single engine
 (`src/deploy.js`, with `src/linked.js` for the linked group) behind two front doors (`npm run deploy` and the C#
 `MindAttic.Deploy.exe`). It FTPS-uploads the MindAttic root sites, releases the MindAttic.Components linked group
@@ -90,9 +93,10 @@ Vault in both front doors and its engine covered by tests.
 - **S3.1.2 Disabled apps never half-fire** — M.DPLY-T67 — built
   Acceptance: Given a disabled app, when it is named, then its `disabledNote` prints and the run exits 0.
 
-### E4. Registry matches reality — M.DPLY-T42 — MS-48
-Only real, reachable targets are enabled, and the sites pipeline is proven by clean dry runs.
-#### F4.1 Retire Azure app targets — M.DPLY-T43 — MS-48
+### E4. Every target deploys cleanly — M.DPLY-T42 — MS-48
+Every enabled deploy target is real and deploys cleanly: dead targets are off, the sites pipeline is proven, each run
+is traceable in the family log, and the docs describe the tool as it is.
+#### F4.1 Only live targets enabled — M.DPLY-T43 — MS-48
 - **Disable the archived Cursory target** — M.DPLY-T18 — MS-48
 - **Fix or disable the PersonaGallery target** — M.DPLY-T19 — MS-48
 - **Disable the Azure app targets** — M.DPLY-T48 — MS-48
@@ -100,17 +104,21 @@ Only real, reachable targets are enabled, and the sites pipeline is proven by cl
 #### F4.2 Sites pipeline proven — M.DPLY-T44 — MS-48
 - **Clean deploy dry runs** — M.DPLY-T49 — MS-48
   Acceptance: `--sites --dry-run` and `--apps --dry-run` finish with no `FAIL` line.
-
-### E5. Logged and documented — M.DPLY-T45 — MS-48
-#### F5.1 Family logging — M.DPLY-T46 — MS-48
-- **Log to MindAttic.Log** — M.DPLY-T13 — MS-48
+#### F4.3 Every run traceable — M.DPLY-T46 — MS-48
+- **Log to MindAttic.Log** — M.DPLY-T13 — MS-48 (MindAttic.Log owns logging)
   Acceptance: Given a CLI run, when it starts, fails or throws, then a row lands in its MindAttic.Log database.
-#### F5.2 Docs match the code — M.DPLY-T47 — MS-48
-- **Post-Azure docs** — M.DPLY-T12 — MS-48
-  Acceptance: `docs/overview.md` and `docs/BIBLE.md` describe the tool as it is after the Azure decommission.
+#### F4.4 Polish and release Deploy 1.0 — M.DPLY-T77 — MS-48
+- **Post-Azure docs** — M.DPLY-T12 — MS-48 (requires M.DPLY-T49, M.DPLY-T13)
+  Acceptance: `docs/overview.md` and `docs/BIBLE.md` describe the tool as it is after the Azure decommission, and the
+  owner deploys the live sites from it.
 
-### E6. Deploy 2.0: apps on the server — M.DPLY-T68 — MS-162
-Apps deploy again once the MindAttic server pipeline exists (MAT-T236 in MindAttic.Agency).
+The former epic E5 "Logged and documented" (M.DPLY-T45) was a bucket; its logging feature moved into E4 and its docs
+task into E4's polish-and-release feature (MAT-T462).
+
+### E6. Apps deploy to the server — M.DPLY-T68 — MS-162
+Apps deploy to the MindAttic server again, from a tool that reads every secret from the Vault and whose engine is
+proven by tests. Starts after MS-48 closes (M.DPLY-T70 requires M.DPLY-T12) and once the server pipeline exists
+(MAT-T236 in MindAttic.Agency).
 #### F6.1 Apps deploy to the server — M.DPLY-T69 — MS-162
 - **S6.1.1 Re-enable server app targets** — M.DPLY-T70 — MS-162
   As the owner, I want every app that has the server deploy workflow enabled again, so that `--apps` deploys them.
@@ -120,7 +128,7 @@ Apps deploy again once the MindAttic server pipeline exists (MAT-T236 in MindAtt
 - **S6.2.1 Node reads the Vault** — M.DPLY-T72 — MS-162
   As the owner, I want `npm run deploy` to read the FTP credential from the Vault, so that `secrets/ftp.json` goes away.
   Acceptance: Given only the Vault entry, when `npm run deploy -- --site <slug>` runs, then it connects.
-#### F6.3 Engine tests — M.DPLY-T73 — MS-162
+#### F6.3 Deploy engine proven — M.DPLY-T73 — MS-162
 - **S6.3.1 Plain modes tested** — M.DPLY-T74 — MS-162
   As the owner, I want the plain site and app modes covered by `node:test` with no network (RFC 0001 option 1), so
   that their stories can be marked proven.
@@ -136,9 +144,10 @@ Apps deploy again once the MindAttic server pipeline exists (MAT-T236 in MindAtt
 - Whole-number versions and release tags (`V<n>`).
 
 ## 6. Interfaces and dependencies
-- **MindAttic.Components** (package source, tag owner) and **MindAttic.Web** (the four linked sites).
-- **MindAttic.Vault** (FTP credential), **MindAttic.Log** (family log, E5).
-- **MindAttic.Agency** MAT-T236 (the server deploy workflow that E6 builds on).
+Platform concerns it uses (`docs/ECOSYSTEM.md`): credentials — **MindAttic.Vault** (FTP credential, both front doors
+in E6); logging — **MindAttic.Log** (F4.3); UI controls — **MindAttic.Components** (package source and tag owner of
+the linked group); public web — the **MindAttic.Agency** server pipeline MAT-T236 (E6 builds on it).
+- **MindAttic.Web** (the four linked sites) is the main consumer.
 - App repos (IdeaCms, Prose, Tutor, ThinkTank, TaxRateCollector, Gadfly, IdiotProof) own their workflows.
 
 ## 7. Release sequence
@@ -149,3 +158,4 @@ Apps deploy again once the MindAttic server pipeline exists (MAT-T236 in MindAtt
 | Date | Change to scope | Ticket |
 |---|---|---|
 | 2026-11-30 | Specification written from BIBLE, RELEASE, RFC 0001, the code and the ticket history; Deploy 2.0 added as the last milestone | MAT-T394 |
+| 2026-11-30 | MAT-T462 source-to-sea pass: 6 renamed, 1 bucket epic dissolved (M.DPLY-T45, with M.DPLY-T47), 3 requires added (incl. MS-162 after MS-48), 0 platform re-points | MAT-T465 |
