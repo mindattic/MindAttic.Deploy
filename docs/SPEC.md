@@ -137,6 +137,9 @@ proven by tests. Starts after MS-48 closes (M.DPLY-T70 requires M.DPLY-T12) and 
 - **S6.4.1 Release Deploy 2.0** — M.DPLY-T76 — MS-162
   Acceptance: docs describe 2.0, and the owner deploys one app and one root site from the CLI.
 
+### Added by MAT-T477 (owner stories and cross-repo links)
+- **S M.DPLY-T78 Ships MediaWiki sites** (feature M.DPLY-T44 Sites pipeline proven, MS-48): Prose.Wiki.GLMZ's GW-T26 requires it. Given a MediaWiki site registered in Deploy, when a deploy runs, then skin, settings and extensions upload over FTPS and the site answers with the new version.
+
 ## 5. Non-functional requirements
 - Windows dev box, Node 24, .NET 10; `TreatWarningsAsErrors=true`.
 - No credential in source or uploaded output; FTPS only.
@@ -159,3 +162,4 @@ the linked group); public web — the **MindAttic.Agency** server pipeline MAT-T
 |---|---|---|
 | 2026-11-30 | Specification written from BIBLE, RELEASE, RFC 0001, the code and the ticket history; Deploy 2.0 added as the last milestone | MAT-T394 |
 | 2026-11-30 | MAT-T462 source-to-sea pass: 6 renamed, 1 bucket epic dissolved (M.DPLY-T45, with M.DPLY-T47), 3 requires added (incl. MS-162 after MS-48), 0 platform re-points | MAT-T465 |
+| 2026-11-30 | MAT-T477 owner story for Prose.Wiki.GLMZ | MAT-T477 |
