@@ -27,6 +27,10 @@ One command deploys every MindAttic web property: FTPS uploads for the root site
 
 Try it: `npm install` then `npm run deploy -- --site mindattic.com --dry-run` for a read-only plan of a full linked release.
 
+## Scope
+
+The complete product, built or not, is written down in [SPEC.md](SPEC.md): every epic, feature and story, each marked built or with the milestone that delivers it, plus what is never in the product. The current finish line is [RELEASE.md](RELEASE.md).
+
 ## Why
 
 - Ship any MindAttic site or app from one place, with one credential file, instead of a `deploy.ps1` and a `node_modules/` in every repo.

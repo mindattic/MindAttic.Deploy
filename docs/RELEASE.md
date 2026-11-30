@@ -52,3 +52,4 @@ FTPS-deploys the MindAttic root sites, including the MindAttic.Components linked
 ## 7. Decision record
 - 2026-11-27 — charter drafted from README/BIBLE/projects.json/tickets; Legion vote: Approve, 9/9 voters, plurality quorum reached, consensus 1.0; no dissent.
 - Triage: 18 open (incl. job ticket M.DPLY-T41) → done 3 (T16, T22, T39), duplicate 0, wont-do 10 (T4, T5, T6, T10, T11, T31–T34, T36), kept 4 (T12 reworded, T13, T18, T19), new tasks 2 (M.DPLY-T48 disable Azure app targets, M.DPLY-T49 clean dry runs).
+- 2026-11-30 — MAT-T360 consolidation (MAT-T394): 12 open → done 0, superseded 0, wont-do 0, kept 12; M.DPLY-T12 and T47 now target docs/overview.md (README is a generated pointer). Spec: built 15, active 6, next milestone 4 stories (MS-162 Deploy 2.0: apps on the server, epic M.DPLY-T68, priority 700). Permanent rejections moved to docs/SPEC.md §2.2; the new hosting target in §5 is now MS-162, built on MAT-T236.
