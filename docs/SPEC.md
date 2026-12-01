@@ -161,5 +161,5 @@ the linked group); public web — the **MindAttic.Agency** server pipeline MAT-T
 | Date | Change to scope | Ticket |
 |---|---|---|
 | 2026-11-30 | Specification written from BIBLE, RELEASE, RFC 0001, the code and the ticket history; Deploy 2.0 added as the last milestone | MAT-T394 |
-| 2026-11-30 | MAT-T462 source-to-sea pass: 6 renamed, 1 bucket epic dissolved (M.DPLY-T45, with M.DPLY-T47), 3 requires added (incl. MS-162 after MS-48), 0 platform re-points | MAT-T465 |
+| 2026-11-30 | MAT-T462 single-source pass: 6 renamed, 1 bucket epic dissolved (M.DPLY-T45, with M.DPLY-T47), 3 requires added (incl. MS-162 after MS-48), 0 platform re-points | MAT-T465 |
 | 2026-11-30 | MAT-T477 owner story for Prose.Wiki.GLMZ | MAT-T477 |
