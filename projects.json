@@ -71,11 +71,10 @@
       "repo":          "mindattic/Cursory",
       "branch":        "main",
       "workflow":      "azure-deploy.yml",
-      "disabled":      false,
+      "disabled":      true,
+      "disabledNote":  "mindattic/Cursory is archived on GitHub (read-only) -- superseded by Unity.Cursory (MAT-T26 sweep / M.DPLY-T18); a real push here would be rejected. Point sourceDir/repo/preDeploy at Unity.Cursory once it has a Blazor front end to deploy, or drop this entry if it never will.",
       "stageOnly":     [],
-      "preDeploy": [
-        { "kind": "dotnet-build", "project": "../Cursory/Cursory.Blazor/Cursory.Blazor.csproj", "configuration": "Release", "required": true }
-      ]
+      "preDeploy": []
     },
     {
       "slug":          "personagallery",

@@ -42,7 +42,7 @@ The complete product, built or not, is written down in [SPEC.md](SPEC.md): every
 
 ## Features
 
-MindAttic.Deploy is the single repo that FTPS-deploys (or CI-fires) every MindAttic-owned web property: the `mindattic.com` root page, `mindatticcares.com`, `ryandebraal.com` and the `hyperspace` sub-folder (these four live in the [MindAttic.Web](https://github.com/mindattic/MindAttic.Web) repo, load their shared assets from the [MindAttic.Components](https://github.com/mindattic/MindAttic.Components) package, and deploy together with it as one linked group), the `idiotproof-replays` sub-folder site, and the GitHub-Actions-driven Blazor apps (Cursory and IdeaCms enabled; the rest disabled with a note, including PersonaGallery, whose repo was never created — M.DPLY-T19). Projects carry no deploy machinery of their own (no `deploy.ps1`, `deploy.bat`, `deploy.settings.json` or `node_modules/`): everything lives here.
+MindAttic.Deploy is the single repo that FTPS-deploys (or CI-fires) every MindAttic-owned web property: the `mindattic.com` root page, `mindatticcares.com`, `ryandebraal.com` and the `hyperspace` sub-folder (these four live in the [MindAttic.Web](https://github.com/mindattic/MindAttic.Web) repo, load their shared assets from the [MindAttic.Components](https://github.com/mindattic/MindAttic.Components) package, and deploy together with it as one linked group), the `idiotproof-replays` sub-folder site, and the GitHub-Actions-driven Blazor apps (IdeaCms enabled; the rest disabled with a note, including PersonaGallery, whose repo was never created — M.DPLY-T19 — and Cursory, whose repo is archived on GitHub and superseded by Unity.Cursory — M.DPLY-T18). Projects carry no deploy machinery of their own (no `deploy.ps1`, `deploy.bat`, `deploy.settings.json` or `node_modules/`): everything lives here.
 
 Each MindAttic repo's GitHub README is its project page; this repo renders and uploads nothing for individual projects.
 
@@ -58,6 +58,7 @@ What it ships:
 - **Blazor apps**: commit staged paths and push the branch, which fires the project's own GitHub Actions workflow.
 - **preDeploy hooks**: `package-pull`, `powershell` and `dotnet-build` steps before an upload or push.
 - **Soft-disabled apps**: a disabled app prints its `disabledNote` and never half-fires.
+- **Archived-repo preflight**: an enabled app whose `repo` is archived on GitHub is refused before any hook, commit or push runs (even on `--dry-run`), instead of letting a real push get rejected.
 
 ## Quick start
 
@@ -141,11 +142,12 @@ Explicitly out of scope:
 `--app <slug>` and `--apps`.
 
 1. A `disabled: true` app prints its `disabledNote` and returns immediately; it never half-fires.
-2. Runs `preDeploy[]` hooks.
-3. `git add --` each path in `stageOnly[]`, then commits (message template with `{utc}` substitution) only if something is actually staged; otherwise it pushes the existing HEAD.
-4. `git push origin <branch>`, which is expected to fire the project's own `.github/workflows/<workflow>`. The actual Azure deploy happens there, in that repo's CI, not in MindAttic.Deploy. This repo's contract for an app ends at the push.
-5. `--apps` without an explicit slug skips disabled apps by default (so you do not accidentally half-fire something waiting on Azure infra); pass `--include-disabled` to have each disabled app print its note once instead of being silently skipped.
-6. `--dry-run` still runs the preDeploy hooks but skips the git commit and push.
+2. Preflight: `gh api repos/<repo> --jq .archived` -- a confirmed-archived repo is refused (throws, no preDeploy/commit/push), even on `--dry-run`. gh/network failures fail open (no refusal) rather than block every deploy.
+3. Runs `preDeploy[]` hooks.
+4. `git add --` each path in `stageOnly[]`, then commits (message template with `{utc}` substitution) only if something is actually staged; otherwise it pushes the existing HEAD.
+5. `git push origin <branch>`, which is expected to fire the project's own `.github/workflows/<workflow>`. The actual Azure deploy happens there, in that repo's CI, not in MindAttic.Deploy. This repo's contract for an app ends at the push.
+6. `--apps` without an explicit slug skips disabled apps by default (so you do not accidentally half-fire something waiting on Azure infra); pass `--include-disabled` to have each disabled app print its note once instead of being silently skipped.
+7. `--dry-run` still runs the preflight and preDeploy hooks but skips the git commit and push.
 
 ### preDeploy hook kinds
 
@@ -249,7 +251,7 @@ Built from `MindAttic.Deploy.Cli/` (`net10.0`, `AssemblyName=MindAttic.Deploy`, 
 Every MindAttic project repo that actually ships something has a thin `/deploy` slash command (or skill) that shims into this repo. There is exactly one `/deploy` per such project, and it does one of:
 
 ```bash
-# App projects (Cursory, IdeaCms, and the disabled ones, including PersonaGallery):
+# App projects (IdeaCms, and the disabled ones, including PersonaGallery and Cursory):
 cd D:\Projects\MindAttic\MindAttic.Deploy && npm run deploy -- --app <slug>
 
 # The linked group (MindAttic.Components + MindAttic.Web's ryandebraal.com, mindatticcares.com, Hyperspace, mindattic.com):

@@ -17,7 +17,9 @@
  *     any `stageOnly` paths, commit (if staged changes), and push the
  *     configured branch. The push triggers the project's existing
  *     .github/workflows/<workflow>.yml. Disabled apps print their note
- *     and skip without firing.
+ *     and skip without firing. An enabled app whose repo is archived on
+ *     GitHub is refused by a preflight check (fires an error, not a push),
+ *     even on --dry-run.
  *
  * Flags (also accept `--flag=value` form):
  *   --site <slug>          : site mode    -- deploy a root site. A member of a linked group
@@ -410,6 +412,15 @@ function gitSync(sourceDir, args, opts) {
     return { status: r.status, stdout: r.stdout || '', stderr: r.stderr || '' };
 }
 
+// Same gh-api check as mindattic-agent-standard/clone-repo.ps1's MAT-T49 guard: fail OPEN on any
+// gh/network problem (no gh on PATH, not authenticated, offline) so an app whose status we can't
+// confirm never gets blocked -- this preflight only refuses a *confirmed* archived repo.
+function isRepoArchived(repo) {
+    const r = child_process.spawnSync('gh', ['api', `repos/${repo}`, '--jq', '.archived'], { encoding: 'utf8' });
+    if (r.error || r.status !== 0) return false;
+    return r.stdout.trim() === 'true';
+}
+
 async function deployOneApp(app) {
     const sourceDir = path.resolve(repoRoot, app.sourceDir);
     if (!fs.existsSync(sourceDir)) {
@@ -421,6 +432,13 @@ async function deployOneApp(app) {
     if (app.disabled) {
         process.stdout.write(`  [disabled] ${app.disabledNote || 'Deploy profile is disabled.'}\n`);
         return { fired: false, disabled: true };
+    }
+
+    // Generic preflight (MAT-T26 sweep / M.DPLY-T18): an enabled app whose target repo has since
+    // been archived on GitHub would have its push rejected. Refuse before preDeploy/commit/push
+    // run at all -- including on --dry-run, so a dry run never reports an archived app as deployable.
+    if (isRepoArchived(app.repo)) {
+        throw new Error(`${app.repo} is archived on GitHub (read-only); a push would be rejected. Set "disabled": true with a "disabledNote" in projects.json, or point repo/sourceDir/preDeploy at the active successor repo.`);
     }
 
     if (dryRun && (app.preDeploy || []).length > 0) {
