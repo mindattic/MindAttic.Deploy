@@ -83,11 +83,10 @@
       "repo":          "mindattic/MindAttic.Legion.PersonaGallery",
       "branch":        "main",
       "workflow":      "azure-deploy.yml",
-      "disabled":      false,
+      "disabled":      true,
+      "disabledNote":  "mindattic/MindAttic.Legion.PersonaGallery was never created on GitHub and ../MindAttic.Legion.PersonaGallery doesn't exist locally (MAT-T26 sweep / M.DPLY-T19); no Blazor frontend for Legion's persona library has been built yet. Set disabled:false, and fix sourceDir/repo/preDeploy to its real name, once that project exists.",
       "stageOnly":     [],
-      "preDeploy": [
-        { "kind": "dotnet-build", "project": "../MindAttic.Legion.PersonaGallery/PersonaGallery.Blazor/PersonaGallery.Blazor.csproj", "configuration": "Release", "required": true }
-      ]
+      "preDeploy": []
     },
     {
       "slug":          "mindatticfrontend",
