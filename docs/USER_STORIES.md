@@ -127,6 +127,6 @@ Dependency-ordered toward the headline goal (every status above provable):
 | M.DPLY-T76 | 2026-11-30 | feature | open | docs/ and the BIBLE describe 2.0; the owner deploys one app and one root site from the CLI | — |
 | M.DPLY-T77 | 2026-11-30 | feature | open | MS-48 closes: the docs describe the tool as it is, and the owner deploys the live sites from it | — |
 | M.DPLY-T78 | 2026-11-30 | feature | open | As the owner, I want MediaWiki sites deployed through the sites pipeline, so that no wiki keeps its own deploy script | — |
-| M.DPLY-T79 | 2026-12-03 | chore | open | Commit the regenerated docs/USER_STORIES.md before the workspace reset (MAT-T541) | — |
+| M.DPLY-T79 | 2026-12-03 | chore | closed | Commit the regenerated docs/USER_STORIES.md before the workspace reset (MAT-T541) | 2ca3222 |
 | M.DPLY-T80 | 2026-12-03 | chore | open | Where a non-epic ticket filed without a parent is seated and flagged, so none enters the plan unseated; move its children to where they really belong | — |
-| M.DPLY-T81 | 2026-12-03 | chore | open | Where a non-epic ticket filed without a parent is seated and flagged, so none enters the plan unseated; move its children to where they really belong | — |
+| M.DPLY-T81 | 2026-12-03 | chore | closed | Where a non-epic ticket filed without a parent is seated and flagged, so none enters the plan unseated; move its children to where they really belong | children done |
