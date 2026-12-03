@@ -14,8 +14,9 @@ FTPS-deploys the MindAttic root sites, including the MindAttic.Components linked
 
 ## 2. The milestone: MindAttic.Deploy sites-first 1.0 {#milestone}
 - **Milestone:** MS-48, "Deploy matches the post-Azure world"
-- **Published means:** internal tool, installed at `R:\MindAttic\Apps\MindAttic.Deploy\{Debug,Release}` by
-  `run.ps1`, plus `npm run deploy` from this checkout.
+- **Published means:** internal tool, its one flat Release copy installed at `<Release folder>\MindAttic.Deploy\`
+  (`R:\Apps\MindAttic.Deploy` here) by `run.ps1` / `/release`, plus `npm run deploy` from this checkout. What the
+  tool itself does is online only: it is the engine behind `/publish`.
 - **The natural stopping point:** Azure is decommissioned (MAT-T297), so every `apps[]` target that pushes to
   Azure App Service is dead weight. Done means the registry only offers targets that can really deploy, the
   root-site and linked-group pipeline is proven clean, the CLI logs like the rest of the family, and the docs say
@@ -23,7 +24,7 @@ FTPS-deploys the MindAttic root sites, including the MindAttic.Components linked
 
 ## 3. Done when (acceptance checks)
 1. build — `MindAttic.Deploy.slnx` builds clean on main.
-2. exists — `R:\MindAttic\Apps\MindAttic.Deploy\Release\MindAttic.Deploy.exe`.
+2. exists — `<Release folder>\MindAttic.Deploy\MindAttic.Deploy.exe`.
 3. harness — `npm run deploy -- --sites --dry-run` and `npm run deploy -- --apps --dry-run` finish with no
    `FAIL` line, and `--apps` lists no Azure App Service target as deployable.
 4. signoff — the owner deploys a root site (or the linked group) end to end from the CLI.

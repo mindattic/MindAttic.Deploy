@@ -76,7 +76,7 @@ npm run all                              # sites + apps, back-to-back
 
 A mode flag is required. `npm run deploy` with none of `--site`, `--sites`, `--uiux`, `--app` or `--apps` prints usage and exits 2 ("no mode given"); there is no default pipeline.
 
-Or with the C# CLI (build it once with `dotnet build`, or use the installed `R:\MindAttic\Apps\MindAttic.Deploy\Release\MindAttic.Deploy.exe` that `run.ps1 -Redeploy` puts there):
+Or with the C# CLI (build it once with `dotnet build`, or use the installed `<Release folder>\MindAttic.Deploy\MindAttic.Deploy.exe` that `run.ps1 -Redeploy` (`/release`) puts there; `R:\Apps\MindAttic.Deploy` on this machine):
 
 ```powershell
 dotnet run --project MindAttic.Deploy.Cli   # interactive multi-select menu
@@ -248,19 +248,19 @@ Built from `MindAttic.Deploy.Cli/` (`net10.0`, `AssemblyName=MindAttic.Deploy`, 
 
 ### Per-project deploy shims
 
-Every MindAttic project repo that actually ships something has a thin `/deploy` slash command (or skill) that shims into this repo. There is exactly one `/deploy` per such project, and it does one of:
+Putting a MindAttic site or app online is the global `/publish` command, which shims into this repo (the retired `/deploy` command is gone; a local app build and install is `/release`, which this repo does not do). For a project that ships online, `/publish` runs one of:
 
 ```bash
 # App projects (IdeaCms, and the disabled ones, including PersonaGallery and Cursory):
 cd D:\Projects\MindAttic\MindAttic.Deploy && npm run deploy -- --app <slug>
 
 # The linked group (MindAttic.Components + MindAttic.Web's ryandebraal.com, mindatticcares.com, Hyperspace, mindattic.com):
-# every one of their /deploy shims runs the SAME linked flow (see "Linked deploy" above).
+# /publish from any of them runs the SAME linked flow (see "Linked deploy" above).
 cd D:\Projects\MindAttic\MindAttic.Deploy && npm run deploy -- --uiux              # from MindAttic.Components
 cd D:\Projects\MindAttic\MindAttic.Deploy && npm run deploy -- --site <slug>       # from a site (whole group deploys)
 ```
 
-A project that only has a public page has no `/deploy` here: pushing its README to GitHub publishes the page.
+A project that only has a public page has nothing to `/publish` here: pushing its README to GitHub publishes the page.
 
 ## Adding a new deployable project
 
@@ -334,7 +334,7 @@ lib/local-packages/                vendored MindAttic.Vault .nupkg, git-tracked 
 scripts/
   publish.ps1                     dotnet publish -> artifacts\MindAttic.Deploy.exe (single-file, win-x64)
   ensure-fresh.ps1                 republishes only if sources changed newer than the exe
-run.ps1, run.bat                   the shared run menu (1 Redeploy to R:\MindAttic\Apps\MindAttic.Deploy, 2 Run Debug, 3 Run Release)
+run.ps1, run.bat                   the shared run menu (1 Redeploy to <Release folder>\MindAttic.Deploy, 2 Run Debug, 3 Run Release)
 tools/
   codex.ps1                        Codex doctor + digest generator for docs/
   build-readme.ps1                 regenerates README.htm from this file (shared engine)
@@ -359,8 +359,8 @@ node src/deploy.js --help
 # Publish the CLI as a single-file win-x64 exe -> artifacts\MindAttic.Deploy.exe
 powershell -NoProfile -ExecutionPolicy Bypass -File scripts\publish.ps1
 
-# run.bat / run.ps1: the shared run menu. -Redeploy builds Debug and Release into
-# R:\MindAttic\Apps\MindAttic.Deploy; -RunDebug passes the rest of its args to the exe.
+# run.bat / run.ps1: the shared run menu. -Redeploy (/release) builds Release into the flat
+# <Release folder>\MindAttic.Deploy; -RunDebug runs Debug from bin and passes the rest of its args to the exe.
 .\run.ps1 -Redeploy
 .\run.ps1 -RunDebug --version
 ```

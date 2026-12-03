@@ -41,7 +41,8 @@ Vault in both front doors and its engine covered by tests.
 
 ## 3. Users and roles
 - **The owner** deploys sites and apps from the CLI or `npm run deploy`.
-- **Agents** run `/deploy`, which routes to this tool for sites and apps.
+- **Agents** run `/publish`, which routes to this tool to put sites and apps online (local app builds are
+  `/release`, not this tool).
 - **App repos** own their deploy workflow; this tool only pushes the branch that fires it.
 
 ## 4. Requirements
@@ -64,8 +65,9 @@ Vault in both front doors and its engine covered by tests.
   As the owner, I want the CLI to read the FTP credential from the Vault, so that no secret sits in the repo.
   Acceptance: Given a Vault FTP entry, when the CLI deploys, then node receives it as `MINDATTIC_FTP_JSON`.
   Evidence: `DeployRunner.RunNode`, BIBLE M.DPLY-LAW-3.
-- **S1.1.5 Installed on R:** — M.DPLY-T39 — built
-  As the owner, I want the CLI on the shared run menu, so that Debug and Release live under `R:\MindAttic\Apps`.
+- **S1.1.5 Installed in the Release folder** — M.DPLY-T39 — built
+  As the owner, I want the CLI on the shared run menu, so that its one flat Release copy lives at
+  `<Release folder>\MindAttic.Deploy\` (Debug runs from the repo's bin folder).
   Evidence: c6da244.
 
 ### E2. Root sites and linked group — M.DPLY-T58 — built
