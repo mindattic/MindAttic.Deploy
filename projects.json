@@ -146,7 +146,7 @@
       "slug":          "mindattic.com",
       "sourceDir":     "../MindAttic.Web/mindattic.com",
       "ftpRemotePath": "/mindattic.com",
-      "files":         ["index.htm"],
+      "files":         ["index.htm", "privacy-policy.htm", "terms-of-service.htm", "data-deletion.htm", "legal.css"],
       "stampFile":     "index.htm",
       "preDeploy": [
         { "kind": "package-pull", "required": true },
