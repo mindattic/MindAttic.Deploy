@@ -190,6 +190,12 @@
       "uploadDir":     true
     },
     {
+      "slug":          "mindattic-privacy",
+      "sourceDir":     "../MindAttic.Web/mindattic.com/privacy",
+      "ftpRemotePath": "/mindattic.com/privacy",
+      "uploadDir":     true
+    },
+    {
       "slug":          "knowyourmech",
       "sourceDir":     "../KnowYourMech/dist/site",
       "ftpRemotePath": "/mindattic.com/knowyourmech",
