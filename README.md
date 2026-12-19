@@ -2,7 +2,7 @@
 # MindAttic.Deploy
 
 <!-- mindattic:showcase -->
-**[&#9654; Watch the tour and see screenshots on mindattic.com](https://mindattic.com/projects/mindattic-deploy/)**
+[![MindAttic.Deploy tour](https://mindattic.com/projects/mindattic-deploy/shots/mindattic-deploy-shot-00.jpg)](https://mindattic.com/projects/mindattic-deploy/)
 <!-- /mindattic:showcase -->
 
 One command deploys every MindAttic web property: FTPS uploads for the root sites, a gated linked release of the shared UiUx asset package, and push-to-deploy triggers for the Blazor apps.
