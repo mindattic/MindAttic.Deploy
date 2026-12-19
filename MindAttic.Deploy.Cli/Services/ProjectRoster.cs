@@ -37,7 +37,8 @@ public sealed class ProjectRoster
 
     /// <summary>
     /// MINDATTIC_DEPLOY_ROOT env var wins. Otherwise walk up from <paramref name="startDir"/>
-    /// looking for projects.json + src/deploy.js.
+    /// looking for projects.json + src/deploy.js, then fall back to the workspace checkout
+    /// (&lt;workspace&gt;\MindAttic.Deploy) so the deployed copy under R:\Apps still finds the repo.
     /// </summary>
     internal static string ResolveRepoRoot(string startDir)
     {
@@ -48,15 +49,52 @@ public sealed class ProjectRoster
         var dir = new DirectoryInfo(startDir);
         while (dir is not null)
         {
-            if (File.Exists(Path.Combine(dir.FullName, "projects.json")) &&
-                File.Exists(Path.Combine(dir.FullName, "src", "deploy.js")))
-            {
+            if (IsRepoRoot(dir.FullName))
                 return dir.FullName;
-            }
             dir = dir.Parent;
         }
+
+        var workspaceCheckout = Path.Combine(ResolveWorkspace(), "MindAttic.Deploy");
+        if (IsRepoRoot(workspaceCheckout))
+            return Path.GetFullPath(workspaceCheckout);
+
         throw new InvalidOperationException(
             "Could not locate the MindAttic.Deploy repo root. " +
             "Set MINDATTIC_DEPLOY_ROOT or run from inside the repo.");
+    }
+
+    private static bool IsRepoRoot(string dir) =>
+        File.Exists(Path.Combine(dir, "projects.json")) &&
+        File.Exists(Path.Combine(dir, "src", "deploy.js"));
+
+    /// <summary>
+    /// The MindAttic workspace the way setup recorded it: MINDATTIC_WORKSPACE, then
+    /// %LOCALAPPDATA%\MindAttic\Setup\setup.json "Workspace", then D:\Projects\MindAttic.
+    /// </summary>
+    private static string ResolveWorkspace()
+    {
+        var env = Environment.GetEnvironmentVariable("MINDATTIC_WORKSPACE");
+        if (!string.IsNullOrWhiteSpace(env))
+            return env;
+
+        var setupPath = Path.Combine(
+            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "MindAttic", "Setup", "setup.json");
+        try
+        {
+            if (File.Exists(setupPath))
+            {
+                using var doc = JsonDocument.Parse(File.ReadAllText(setupPath));
+                if (doc.RootElement.TryGetProperty("Workspace", out var ws) &&
+                    ws.ValueKind == JsonValueKind.String &&
+                    !string.IsNullOrWhiteSpace(ws.GetString()))
+                {
+                    return ws.GetString()!;
+                }
+            }
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException)
+        {
+        }
+        return @"D:\Projects\MindAttic";
     }
 }
