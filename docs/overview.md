@@ -268,7 +268,7 @@ A project that only needs a public page needs nothing here: its GitHub README is
 
 For something that actually ships, pick exactly one array in `projects.json`. That is the entire procedure: no scaffold script, no per-project files.
 
-**Verbatim root or sub site**: append to `sites[]` with `sourceDir` (relative to the repo root), `ftpRemotePath`, and either `files[]` (a glob or exact filenames) or `uploadDir: true` (recursive, non-destructive tree upload). Optional `stampFile` and `preDeploy[]`. A site that loads assets from `MindAttic.Components` belongs in the linked group: put its folder in MindAttic.Web, add it to `linkedGroups.mindattic-web.sites` (the listed order is the FTP order) and, if its pinned URLs live outside its `stampFile`, set `pinFiles`. Then:
+**Verbatim root or sub site**: append to `sites[]` with `sourceDir` (relative to the repo root), `ftpRemotePath`, and either `files[]` (a glob or exact filenames) or `uploadDir: true` (recursive, non-destructive tree upload). Optional `stampFile` and `preDeploy[]`. Add `changedOnly: true` to an `uploadDir` site to send only files whose sha256 differs from the `.deploy-manifest.json` kept in its remote folder (mindattic-projects). A site that a group member's hook builds but that loads no pinned assets goes in `linkedGroups.<group>.followers`: the linked deploy uploads it after the members, without running its hooks again (mindattic-projects follows mindattic-web). A site that loads assets from `MindAttic.Components` belongs in the linked group: put its folder in MindAttic.Web, add it to `linkedGroups.mindattic-web.sites` (the listed order is the FTP order) and, if its pinned URLs live outside its `stampFile`, set `pinFiles`. Then:
 
 ```bash
 npm run deploy -- --site <slug>

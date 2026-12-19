@@ -42,6 +42,8 @@ const fs            = require('fs');
 const fsp           = require('fs/promises');
 const path          = require('path');
 const child_process = require('child_process');
+const crypto        = require('crypto');
+const { Readable, Writable } = require('stream');
 const ftp           = require('basic-ftp');
 const { stampIndex } = require('./stamp');
 
@@ -338,6 +340,9 @@ async function deployOneSite(client, site, opts = {}) {
     // which the flat `files` glob cannot express. Non-destructive: basic-ftp's
     // uploadFromDir overwrites matching files and adds new ones but never
     // deletes remote files absent locally.
+    if (site.uploadDir && site.changedOnly) {
+        return uploadChangedTree(client, site, sourceDir, remoteDir);
+    }
     if (site.uploadDir) {
         const countLocal = (dir) => fs.readdirSync(dir, { withFileTypes: true })
             .reduce((n, e) => n + (e.isDirectory() ? countLocal(path.join(dir, e.name)) : 1), 0);
@@ -398,6 +403,91 @@ async function deployOneSite(client, site, opts = {}) {
             uploaded++;
         } catch (e) {
             process.stdout.write(`  [FAIL] ${f.padEnd(24)} ${e.message}\n`);
+            failed++;
+        }
+    }
+    return { uploaded, failed };
+}
+
+// Changed-only tree upload (site.uploadDir + site.changedOnly). The remote folder keeps a manifest
+// (relative path -> sha256) of what was last uploaded; only files whose hash differs are sent, then the
+// manifest is rewritten. A missing or unreadable manifest means every file is sent once. Like uploadDir,
+// it never deletes remote files. A local copy of the manifest under artifacts/ lets --dry-run show the
+// changed set without connecting.
+const MANIFEST_NAME = '.deploy-manifest.json';
+
+function hashTree(sourceDir) {
+    const out = {};
+    const walk = (dir) => {
+        for (const e of fs.readdirSync(dir, { withFileTypes: true })) {
+            const abs = path.join(dir, e.name);
+            if (e.isDirectory()) { walk(abs); continue; }
+            const rel = path.relative(sourceDir, abs).split(path.sep).join('/');
+            if (rel === MANIFEST_NAME) continue;
+            out[rel] = crypto.createHash('sha256').update(fs.readFileSync(abs)).digest('hex');
+        }
+    };
+    walk(sourceDir);
+    return out;
+}
+
+async function downloadManifest(client, remoteFile) {
+    const chunks = [];
+    const sink = new Writable({ write(chunk, _enc, cb) { chunks.push(chunk); cb(); } });
+    try {
+        await client.downloadTo(sink, remoteFile);
+        return JSON.parse(Buffer.concat(chunks).toString('utf8')).files || {};
+    } catch {
+        return {};
+    }
+}
+
+async function uploadChangedTree(client, site, sourceDir, remoteDir) {
+    const local = hashTree(sourceDir);
+    const total = Object.keys(local).length;
+    const remoteFile = `${remoteDir === '/' ? '' : remoteDir}/${MANIFEST_NAME}`;
+    const cachePath = path.join(repoRoot, 'artifacts', 'ftp-manifests', `${site.slug}.json`);
+    const changedFrom = (prev) => Object.keys(local).filter((rel) => prev[rel] !== local[rel]);
+
+    if (dryRun) {
+        const cached = fs.existsSync(cachePath) ? JSON.parse(fs.readFileSync(cachePath, 'utf8')).files || {} : null;
+        if (!cached) {
+            process.stdout.write(`  [ftp]   (dry-run) changed-only: no local copy of the remote manifest yet; up to ${total} file(s) ${sourceDir} -> ${remoteDir} (the real run compares against ${remoteFile})\n`);
+            return { uploaded: 0, failed: 0 };
+        }
+        const changed = changedFrom(cached);
+        process.stdout.write(`  [ftp]   (dry-run) changed-only: ${changed.length} of ${total} file(s) differ from the last upload -> ${remoteDir}\n`);
+        for (const rel of changed.slice(0, 40)) process.stdout.write(`  [ftp]   (dry-run) would upload ${rel}\n`);
+        if (changed.length > 40) process.stdout.write(`  [ftp]   (dry-run) ...and ${changed.length - 40} more\n`);
+        return { uploaded: 0, failed: 0 };
+    }
+
+    const remote = await downloadManifest(client, remoteFile);
+    const changed = changedFrom(remote);
+    process.stdout.write(`  [ftp]   changed-only: ${changed.length} of ${total} file(s) differ from ${remoteFile}\n`);
+    const next = { ...remote };
+    let uploaded = 0, failed = 0;
+    for (const rel of changed) {
+        const remotePath = `${remoteDir === '/' ? '' : remoteDir}/${rel}`;
+        try {
+            await client.ensureDir(path.posix.dirname(remotePath));
+            await client.uploadFrom(path.join(sourceDir, ...rel.split('/')), remotePath);
+            next[rel] = local[rel];
+            process.stdout.write(`  [ok]   ${rel}\n`);
+            uploaded++;
+        } catch (e) {
+            process.stdout.write(`  [FAIL] ${rel} ${e.message}\n`);
+            failed++;
+        }
+    }
+    if (uploaded > 0 || Object.keys(remote).length === 0) {
+        const body = JSON.stringify({ site: site.slug, updatedUtc: new Date().toISOString(), files: next }, null, 2);
+        try {
+            await client.uploadFrom(Readable.from([Buffer.from(body, 'utf8')]), remoteFile);
+            fs.mkdirSync(path.dirname(cachePath), { recursive: true });
+            fs.writeFileSync(cachePath, body, 'utf8');
+        } catch (e) {
+            process.stdout.write(`  [FAIL] ${MANIFEST_NAME} ${e.message} (the next run re-sends what this one sent)\n`);
             failed++;
         }
     }

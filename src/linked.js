@@ -100,12 +100,19 @@ function planTargets(config, { siteSlug, allSites, uiux, noLink }) {
         if (!s) throw new Error(`linkedGroups member '${slug}' is not in projects.json sites[].`);
         return s;
     });
+    // `followers`: sites that ship with the group but are not pinned, tagged or stamped by it (a member's
+    // hook builds them, so the linked flow uploads them as they are, after the members).
+    const groupFollowers = (group) => (group.followers || []).map((slug) => {
+        const s = bySlug.get(slug);
+        if (!s) throw new Error(`linkedGroups follower '${slug}' is not in projects.json sites[].`);
+        return s;
+    });
 
     if (uiux) {
         if (noLink) throw new Error('--no-link cannot be combined with --uiux/--package (the package IS the link).');
         const g = firstPackageGroup(config);
         if (!g) throw new Error('projects.json has no linkedGroups entry with a `package`.');
-        return { kind: 'linked', groupName: g.name, group: g.group, sites: groupSites(g.group), others: [], warnings };
+        return { kind: 'linked', groupName: g.name, group: g.group, sites: groupSites(g.group), followers: groupFollowers(g.group), others: [], warnings };
     }
 
     if (siteSlug) {
@@ -113,7 +120,7 @@ function planTargets(config, { siteSlug, allSites, uiux, noLink }) {
         if (!site) throw new Error(`No site with slug '${siteSlug}' in projects.json (available: ${sites.map((s) => s.slug).join(', ')}).`);
         const g = findGroupOfSite(config, siteSlug);
         if (g && !noLink) {
-            return { kind: 'linked', groupName: g.name, group: g.group, sites: groupSites(g.group), others: [], warnings };
+            return { kind: 'linked', groupName: g.name, group: g.group, sites: groupSites(g.group), followers: groupFollowers(g.group), others: [], warnings };
         }
         if (g && noLink) {
             warnings.push(`--no-link: deploying '${siteSlug}' ALONE. It is permanently linked to ${g.group.package.slug} and ${g.group.sites.filter((s) => s !== siteSlug).join(', ')}; their pinned asset tag may now disagree with this page, and the stamp it writes is left uncommitted.`);
@@ -124,8 +131,8 @@ function planTargets(config, { siteSlug, allSites, uiux, noLink }) {
     if (allSites) {
         const g = firstPackageGroup(config);
         if (g && !noLink) {
-            const inGroup = new Set(g.group.sites);
-            return { kind: 'linked', groupName: g.name, group: g.group, sites: groupSites(g.group), others: sites.filter((s) => !inGroup.has(s.slug)), warnings };
+            const inGroup = new Set([...g.group.sites, ...(g.group.followers || [])]);
+            return { kind: 'linked', groupName: g.name, group: g.group, sites: groupSites(g.group), followers: groupFollowers(g.group), others: sites.filter((s) => !inGroup.has(s.slug)), warnings };
         }
         if (g && noLink) warnings.push('--no-link: deploying every site WITHOUT the linked-group pin/commit/tag/CDN gate.');
         return { kind: 'plain', sites, warnings };
@@ -627,6 +634,7 @@ async function runLinked(opts, deps) {
         log(`  package : ${pkg.slug} (${pkgRoot})  ->  ${cdnBase(spec, '<tag>')}\n`);
         log(`  repo    : ${pkg.repo} (${repoDir})\n`);
         log(`  sites   : ${plan.sites.map((s) => s.slug).join(' -> ')}   (FTP order)\n`);
+        if ((plan.followers || []).length) log(`  follow  : ${plan.followers.map((s) => s.slug).join(' -> ')}   (uploaded after the sites, not pinned)\n`);
         for (const w of plan.warnings || []) log(`  [warn] ${w}\n`);
 
         // 1. preflight ------------------------------------------------------
@@ -913,6 +921,19 @@ async function runLinked(opts, deps) {
                     await ensureConnected();
                     // Hooks ran and the stamp was committed in step 3; the upload sends the committed page as is.
                     const r = await deps.deployOneSite(client, site, { skipHooks: true, skipStamp: true });
+                    result.sites.push({ slug: site.slug, uploaded: r.uploaded, failed: r.failed, error: null });
+                } catch (e) {
+                    log(`\n  [SITE FAIL] ${site.slug}: ${e.message}\n`);
+                    result.sites.push({ slug: site.slug, uploaded: 0, failed: 1, error: e.message });
+                }
+            }
+            // Followers were built by a member's hook in step 3 and committed with the pin; upload them as they are.
+            // A reused tag skipped step 3, so they run their own hooks (what those regenerate is left to commit).
+            for (const site of plan.followers || []) {
+                try {
+                    await ensureConnected();
+                    if (reuse) log(`  [note] ${site.slug}: tag reused, so its own hooks run; commit what they change in ${site.sourceDir}\n`);
+                    const r = await deps.deployOneSite(client, site, { skipHooks: !reuse, skipStamp: true });
                     result.sites.push({ slug: site.slug, uploaded: r.uploaded, failed: r.failed, error: null });
                 } catch (e) {
                     log(`\n  [SITE FAIL] ${site.slug}: ${e.message}\n`);
