@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /*
  * deploy.js -- two pipelines under one roof: root sites (including the linked
- * MindAttic.Web group, see linked.js) and apps. A run without a mode flag
+ * mindattic-web group, see linked.js) and apps. A run without a mode flag
  * prints usage and exits 2.
  *
  *   Root sites (--site / --sites):
@@ -66,7 +66,7 @@ A mode flag is required: --site, --sites, --uiux, --app or --apps.
 
 Flags (also accept --flag=value form):
   --site <slug>        site mode:    deploy a root site (a linked-group member deploys the WHOLE group:
-                       pin + commit + tag + push MindAttic.Web, CDN gate, then FTP for every site in the group)
+                       pin + commit + tag + push every repo, CDN gate, then FTP for every site in the group)
   --sites              site mode:    deploy every root site (linked group first, via the linked flow)
   --uiux | --package   linked mode:  publish MindAttic.Components and deploy the whole linked group
   --no-link            site mode:    ESCAPE HATCH -- deploy only the named site (loud warning)
@@ -664,7 +664,7 @@ async function runSiteMode(config, targetsOverride) {
     if (totalFailed > 0 || siteErrors.length > 0) process.exit(1);
 }
 
-// Linked group (MindAttic.Components + MindAttic.Web's ryandebraal.com + mindatticcares.com + Hyperspace + mindattic.com): see src/linked.js.
+// Linked group (MindAttic.Components + ryandebraal.com + mindatticcares.com + Hyperspace + mindattic.com): see src/linked.js.
 async function runLinkedMode(config, plan) {
     const linked = require('./linked');
     const result = await linked.runLinked(

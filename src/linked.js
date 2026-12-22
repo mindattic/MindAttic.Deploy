@@ -3,9 +3,10 @@
  *
  * A linked group is a shared jsDelivr asset package (the `package.cdnSubpath` folder of its repo) AND the sites
  * that consume it (ryandebraal.com, mindatticcares.com, Hyperspace, mindattic.com). The sites either live in the
- * package's own repo or all together in ONE other repo (today: package MindAttic.Components `web/`, sites in
- * MindAttic.Web). In that split layout the tag comes from and goes on the package repo, the pin commit lands
- * in the sites repo, and both repos are preflighted and pushed. They are PERMANENTLY linked: deploying any one of them
+ * package's own repo or in other repos: one shared repo, or one repo per site (today: package
+ * MindAttic.Components `web/`, and each site in its own repo beside it). In that split layout the tag comes from
+ * and goes on the package repo, a pin commit lands in every site repo, and all of them are preflighted and
+ * pushed. They are PERMANENTLY linked: deploying any one of them
  * deploys all of them, in this order:
  *
  *   1. preflight   repo clean, on main, not behind origin, tags sane, manifest current,
@@ -594,10 +595,11 @@ function siteHtmlFiles(site, deployRoot, expandFiles) {
     return { dir, files };
 }
 
-/** Repo-relative folder of a site ('mindattic.com'), or null when the site lives outside the repo. */
+/** Repo-relative folder of a site ('mindattic.com'), '.' when the site IS the repo, or null when it lives outside it. */
 function siteRelDir(repoDir, siteDir) {
     const rel = path.relative(repoDir, siteDir).replace(/\\/g, '/');
-    if (!rel || rel.startsWith('..') || path.isAbsolute(rel)) return null;
+    if (!rel) return '.';
+    if (rel.startsWith('..') || path.isAbsolute(rel)) return null;
     return rel;
 }
 
@@ -655,38 +657,37 @@ async function runLinked(opts, deps) {
             else gateFail(`package tests failed (${t.message})`);
         }
 
-        // The sites' repo: the package repo itself (the original monorepo layout), or one other repo that
-        // every site of the group shares (split layout: the package is its own repo).
+        // The sites' repos: the package repo itself (the original monorepo layout), or other repos (split layout:
+        // the package is its own repo), where sites may share a repo or each have their own.
         const pkgTop = repoTopLevel(repoDir) || path.resolve(repoDir);
-        let sitesRepo = null;
-        for (const site of plan.sites) {
-            const top = repoTopLevel(path.resolve(repoRoot, site.sourceDir));
-            if (!top) continue;
-            if (!sitesRepo) sitesRepo = top;
-            else if (top !== sitesRepo) gateFail(`site '${site.slug}' is in ${top}, but the group's other sites are in ${sitesRepo} -- every site of a linked group must share one repo.`);
-        }
-        const split = !!sitesRepo && sitesRepo !== pkgTop;
-        if (!sitesRepo) sitesRepo = repoDir;
-        if (split) sitesRepo = path.resolve(sitesRepo);
-        const sitesWork = split ? sitesRepo : repoDir;   // where pins are committed (== repoDir in the old layout)
-        let sitesInfo = null;
+        const topOf = new Map();
+        for (const site of plan.sites) topOf.set(site.slug, repoTopLevel(path.resolve(repoRoot, site.sourceDir)));
+        const tops = [...new Set([...topOf.values()].filter(Boolean))];
+        const split = tops.length > 0 && !tops.includes(pkgTop);
+        if (tops.length > 1 && tops.includes(pkgTop)) gateFail(`some of the group's sites are in the package repo ${pkgTop} and some are not -- keep them all in it or all out of it.`);
+        // One entry per repo that gets a pin commit: { dir, info (split only), siteDirs (its sites' folders) }.
+        const siteRepos = (split ? tops : [repoDir]).map((dir) => ({ dir, info: null, siteDirs: [] }));
+        const sBranch = group.sitesBranch || 'main';
+        const sRemote = group.sitesRemote || 'origin';
         if (split) {
-            log(`  sites repo: ${sitesRepo}  (the package is its own repo)\n`);
-            const sr = inspectSitesRepo({ repoDir: sitesRepo, branch: group.sitesBranch || 'main', remote: group.sitesRemote || 'origin', fetch: !dryRun });
-            for (const p of sr.problems) gateFail(p);
-            sitesInfo = sr.info;
+            for (const sr of siteRepos) {
+                log(`  sites repo: ${sr.dir}  (the package is its own repo)\n`);
+                const res = inspectSitesRepo({ repoDir: sr.dir, branch: sBranch, remote: sRemote, fetch: !dryRun });
+                for (const p of res.problems) gateFail(p);
+                sr.info = res.info;
+            }
         }
 
-        const siteDirs = [];
         for (const site of plan.sites) {
             const { dir, files } = siteHtmlFiles(site, repoRoot, deps.expandFiles);
             if (!fs.existsSync(dir)) { gateFail(`site '${site.slug}': sourceDir not found: ${dir}`); continue; }
             if (files.length === 0) gateFail(`site '${site.slug}': no .htm/.html files matched ${JSON.stringify(site.files)} in ${dir}`);
-            const rel = siteRelDir(sitesWork, dir);
+            const home = split ? siteRepos.find((sr) => sr.dir === topOf.get(site.slug)) : siteRepos[0];
+            const rel = home ? siteRelDir(home.dir, dir) : null;
             if (rel === null) gateFail(split
-                ? `site '${site.slug}': ${dir} is not inside the sites repo ${sitesWork}.`
-                : `site '${site.slug}': ${dir} is not inside the package repo ${repoDir} -- a linked site must live in the same repo (or every site in one other repo).`);
-            else siteDirs.push(rel);
+                ? `site '${site.slug}': ${dir} is not inside a git repo.`
+                : `site '${site.slug}': ${dir} is not inside the package repo ${repoDir} -- a linked site must live in the package repo or in a repo of its own.`);
+            else home.siteDirs.push(rel);
         }
 
         let ftpOk = true;
@@ -758,6 +759,7 @@ async function runLinked(opts, deps) {
                 // layout the package repo is restored too, but only when it is clean right now (preflight
                 // verified it), so a reset can never discard changes someone else made there.
                 const pkgCleanBefore = split && porcelainPaths(repoDir).length === 0;
+                for (const sr of siteRepos) { sr.headBefore = git(sr.dir, ['rev-parse', 'HEAD']).stdout; sr.pinCommit = null; }
                 try {
                     for (const st of siteState) for (const f of st.files) if (f.changes.length) fs.writeFileSync(f.abs, f.rewritten, 'utf8');
                     for (const site of plan.sites) {
@@ -773,30 +775,41 @@ async function runLinked(opts, deps) {
                         const when = deps.stamp(abs);
                         log(`  [stamp] ${site.slug}/${site.stampFile} <- ${when}\n`);
                     }
-                    const changed = porcelainPaths(sitesWork);
-                    const outside = changed.filter((p) => !siteDirs.some((d) => p === d || p.startsWith(d + '/')));
-                    if (outside.length) {
-                        throw new LinkedAbort(`a preDeploy hook changed ${outside.length} file(s) outside the group's site folders (${siteDirs.join(', ')}); refusing to commit them:\n    ${outside.slice(0, 15).join('\n    ')}`);
+                    // Every repo is checked before any of them is committed.
+                    for (const sr of siteRepos) {
+                        sr.changed = porcelainPaths(sr.dir);
+                        const outside = sr.changed.filter((p) => !sr.siteDirs.some((d) => d === '.' || p === d || p.startsWith(d + '/')));
+                        if (outside.length) {
+                            throw new LinkedAbort(`a preDeploy hook changed ${outside.length} file(s) outside the group's site folders (${sr.siteDirs.join(', ')}); refusing to commit them:\n    ${outside.slice(0, 15).join('\n    ')}`);
+                        }
                     }
                     if (split) {
                         const pkgChanged = porcelainPaths(repoDir);
                         if (pkgChanged.length) throw new LinkedAbort(`a preDeploy hook changed ${pkgChanged.length} file(s) in the package repo ${repoDir}; the release tag must be the package exactly as committed:\n    ${pkgChanged.slice(0, 15).join('\n    ')}`);
                     }
 
-                    log(`\n[4/8] commit${split ? `  (in the sites repo ${sitesWork})` : ''}\n`);
-                    if (changed.length === 0) {
-                        log(`  [git]  nothing changed; ${split ? 'no pin commit needed' : 'tagging HEAD as is'}\n`);
-                    } else {
-                        git(sitesWork, ['add', '-A', '--', ...siteDirs]);
-                        const msg = `Pin ${pkg.slug} ${tag}`;
-                        const c = git(sitesWork, ['commit', '-m', msg], { allowFail: true });
-                        if (c.status !== 0) throw new LinkedAbort(`git commit failed: ${c.stderr || c.stdout}`);
-                        log(`  [git]  commit "${msg}"  (${changed.length} file(s))\n`);
+                    log(`\n[4/8] commit${split ? '  (in each sites repo)' : ''}\n`);
+                    const msg = `Pin ${pkg.slug} ${tag}`;
+                    for (const sr of siteRepos) {
+                        const where = split ? `${path.basename(sr.dir)}: ` : '';
+                        if (sr.changed.length === 0) {
+                            log(`  [git]  ${where}nothing changed; ${split ? 'no pin commit needed' : 'tagging HEAD as is'}\n`);
+                            continue;
+                        }
+                        git(sr.dir, ['add', '-A', '--', ...sr.siteDirs]);
+                        const c = git(sr.dir, ['commit', '-m', msg], { allowFail: true });
+                        if (c.status !== 0) throw new LinkedAbort(`${where}git commit failed: ${c.stderr || c.stdout}`);
+                        sr.pinCommit = git(sr.dir, ['rev-parse', 'HEAD']).stdout;
+                        log(`  [git]  ${where}commit "${msg}"  (${sr.changed.length} file(s))\n`);
                     }
                 } catch (e) {
-                    log(`  [git]  restoring the working tree (reset --hard HEAD, clean -fd)\n`);
-                    git(sitesWork, ['reset', '--hard', 'HEAD'], { allowFail: true });
-                    git(sitesWork, ['clean', '-fd'], { allowFail: true });
+                    log(`  [git]  restoring the working tree${siteRepos.length > 1 ? 's' : ''} (reset --hard, clean -fd)\n`);
+                    for (const sr of siteRepos) {
+                        // A pin commit made here before a later repo failed is undone too, but only while it is still HEAD.
+                        const mine = sr.pinCommit && git(sr.dir, ['rev-parse', 'HEAD'], { allowFail: true }).stdout === sr.pinCommit;
+                        git(sr.dir, ['reset', '--hard', mine ? sr.headBefore : 'HEAD'], { allowFail: true });
+                        git(sr.dir, ['clean', '-fd'], { allowFail: true });
+                    }
                     if (split) {
                         if (pkgCleanBefore) {
                             log(`  [git]  restoring the package repo ${repoDir} (reset --hard HEAD, clean -fd)\n`);
@@ -808,13 +821,14 @@ async function runLinked(opts, deps) {
                     }
                     throw e;
                 }
-                result.commit = git(sitesWork, ['rev-parse', 'HEAD']).stdout;
+                result.commit = git(siteRepos[0].dir, ['rev-parse', 'HEAD']).stdout;
+                result.commits = siteRepos.map((sr) => ({ repo: sr.dir, commit: git(sr.dir, ['rev-parse', 'HEAD']).stdout }));
 
                 log(`\n[5/8] tag${split ? `  (the package repo ${repoDir})` : ''}\n`);
                 const pkgHead = git(repoDir, ['rev-parse', 'HEAD']).stdout;
                 const tmsg = buildTagMessage(repoDir, tag, info.latest);
                 const t = git(repoDir, ['tag', '-a', tag, '-m', tmsg], { allowFail: true });
-                if (t.status !== 0) throw new LinkedAbort(`git tag -a ${tag} failed: ${t.stderr || t.stdout}\n        The pin commit ${result.commit.slice(0, 8)} is local only.`);
+                if (t.status !== 0) throw new LinkedAbort(`git tag -a ${tag} failed: ${t.stderr || t.stdout}\n        The pin commit${siteRepos.length > 1 ? 's are' : ` ${result.commit.slice(0, 8)} is`} local only.`);
                 log(`  [git]  tag -a ${tag} -> ${pkgHead.slice(0, 8)}\n`);
             }
         }
@@ -843,18 +857,19 @@ async function runLinked(opts, deps) {
             }
         }
         if (split) {
-            const sBranch = group.sitesBranch || 'main';
-            const sRemote = group.sitesRemote || 'origin';
-            const sHead = dryRun ? sitesInfo.head : git(sitesWork, ['rev-parse', 'HEAD']).stdout;
-            const sitesNeedPush = !dryRun ? sHead !== sitesInfo.remoteMain : (!reuse || sitesInfo.ahead > 0);
-            if (dryRun) {
-                log(`  [git]  (dry-run) sites repo: ${sitesNeedPush ? `would push ${sRemote} ${sBranch}` : `${sBranch} already on ${sRemote}`}\n`);
-            } else if (sitesNeedPush) {
-                log(`  [git]  sites repo: push ${sRemote} ${sBranch}\n`);
-                const p = git(sitesWork, ['push', sRemote, sBranch], { allowFail: true });
-                if (p.status !== 0) throw new LinkedAbort(`sites repo: git push ${sRemote} ${sBranch} was rejected: ${p.stderr}\n        The pin commit exists locally only; the next run pushes it again.`);
-            } else {
-                log(`  [git]  sites repo: ${sBranch} already on ${sRemote}; nothing to push\n`);
+            for (const sr of siteRepos) {
+                const name = `sites repo ${path.basename(sr.dir)}`;
+                const sHead = dryRun ? sr.info.head : git(sr.dir, ['rev-parse', 'HEAD']).stdout;
+                const needPush = !dryRun ? sHead !== sr.info.remoteMain : (!reuse || sr.info.ahead > 0);
+                if (dryRun) {
+                    log(`  [git]  (dry-run) ${name}: ${needPush ? `would push ${sRemote} ${sBranch}` : `${sBranch} already on ${sRemote}`}\n`);
+                } else if (needPush) {
+                    log(`  [git]  ${name}: push ${sRemote} ${sBranch}\n`);
+                    const p = git(sr.dir, ['push', sRemote, sBranch], { allowFail: true });
+                    if (p.status !== 0) throw new LinkedAbort(`${name}: git push ${sRemote} ${sBranch} was rejected: ${p.stderr}\n        The pin commit exists locally only; the next run pushes it again.`);
+                } else {
+                    log(`  [git]  ${name}: ${sBranch} already on ${sRemote}; nothing to push\n`);
+                }
             }
         }
 
@@ -974,14 +989,15 @@ async function runLinked(opts, deps) {
                 log(`  [note] ${pkg.repo}: ${notes.join(', ')} after the deploy\n`);
             }
             if (split) {
-                const sBranch = group.sitesBranch || 'main';
-                const sRemote = group.sitesRemote || 'origin';
-                const sDirty = porcelainPaths(sitesWork);
-                const srm = git(sitesWork, ['ls-remote', sRemote, `refs/heads/${sBranch}`], { allowFail: true });
-                const sRemoteMain = srm.status === 0 && srm.stdout ? srm.stdout.split(/\s+/)[0] : null;
-                const sHead = git(sitesWork, ['rev-parse', 'HEAD']).stdout;
-                if (sDirty.length === 0 && sRemoteMain === sHead) log(`  [ok]   sites repo: working tree clean, ${sBranch} in sync with ${sRemote} at ${sHead.slice(0, 8)}\n`);
-                else log(`  [note] sites repo: ${[sDirty.length ? `${sDirty.length} uncommitted change(s)` : null, sRemoteMain !== sHead ? `${sBranch} differs from ${sRemote}/${sBranch}` : null].filter(Boolean).join(', ')} after the deploy\n`);
+                for (const sr of siteRepos) {
+                    const name = `sites repo ${path.basename(sr.dir)}`;
+                    const sDirty = porcelainPaths(sr.dir);
+                    const srm = git(sr.dir, ['ls-remote', sRemote, `refs/heads/${sBranch}`], { allowFail: true });
+                    const sRemoteMain = srm.status === 0 && srm.stdout ? srm.stdout.split(/\s+/)[0] : null;
+                    const sHead = git(sr.dir, ['rev-parse', 'HEAD']).stdout;
+                    if (sDirty.length === 0 && sRemoteMain === sHead) log(`  [ok]   ${name}: working tree clean, ${sBranch} in sync with ${sRemote} at ${sHead.slice(0, 8)}\n`);
+                    else log(`  [note] ${name}: ${[sDirty.length ? `${sDirty.length} uncommitted change(s)` : null, sRemoteMain !== sHead ? `${sBranch} differs from ${sRemote}/${sBranch}` : null].filter(Boolean).join(', ')} after the deploy\n`);
+                }
             }
         }
         const bad = result.sites.filter((s) => s.error || s.failed);

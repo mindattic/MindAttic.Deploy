@@ -9,7 +9,7 @@ public sealed class SiteCommand : Command<SiteCommand.Settings>
     public sealed class Settings : CommandSettings
     {
         [CommandOption("--slug <SLUG>")]
-        [Description("Deploy a root site by slug. A member of the linked MindAttic.Web group (ryandebraal.com, mindatticcares.com, hyperspace, mindattic.com) deploys the WHOLE group.")]
+        [Description("Deploy a root site by slug. A member of the linked mindattic-web group (ryandebraal.com, mindatticcares.com, hyperspace, mindattic.com) deploys the WHOLE group.")]
         public string? Slug { get; set; }
 
         [CommandOption("--all")]

@@ -42,12 +42,12 @@
   "stack": ["Node.js", "basic-ftp", "FTPS", "C#", ".NET 10", "Spectre.Console", "jsDelivr"],
   "ecosystem": {
     "text": [
-      "Deploy is how the MindAttic websites reach the server. It releases the MindAttic.Components asset package together with the MindAttic.Web sites that load it, so a site can never drift onto a stale or missing asset tag.",
+      "Deploy is how the MindAttic websites reach the server. It releases the MindAttic.Components asset package together with the four sites that load it, so a site can never drift onto a stale or missing asset tag.",
       "Its FTP login comes from MindAttic.Vault's `FtpCredentialStore`, whose JSON is exactly the shape Deploy expects."
     ],
     "related": [
       { "name": "MindAttic.Components", "text": "The shared asset package the linked group releases" },
-      { "name": "MindAttic.Web", "text": "The root sites that load those assets" },
+      { "name": "mindattic.com", "text": "One of the root sites that load those assets" },
       { "name": "MindAttic.Vault", "text": "Supplies the FTP credentials" },
       { "name": "MindAttic.Agency", "text": "Shared run menu and docs pipeline this repo adopts" }
     ]

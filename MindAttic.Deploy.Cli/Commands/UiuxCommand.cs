@@ -5,7 +5,7 @@ using Spectre.Console.Cli;
 namespace MindAttic.Deploy.Cli.Commands;
 
 /// <summary>
-/// `MindAttic.Deploy uiux` -- publish MindAttic.Components (tag + push MindAttic.Components; pin, commit + push the sites in MindAttic.Web) and deploy
+/// `MindAttic.Deploy uiux` -- publish MindAttic.Components (tag + push MindAttic.Components; pin, commit + push each site repo) and deploy
 /// the whole linked group (ryandebraal.com, mindatticcares.com, hyperspace, mindattic.com). Identical to deploying any
 /// member site; shells into
 /// `node src/deploy.js --uiux`. See src/linked.js.

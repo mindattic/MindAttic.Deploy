@@ -780,7 +780,7 @@ test('cli: a bare run, --dry-run alone and unknown flags exit 2; the registry ho
     for (const f of ['src/build.js', 'src/parts.js', 'template']) assert.ok(!fs.existsSync(path.join(__dirname, '..', f)), `${f} is gone`);
 });
 
-test('registry: the linked group is the MindAttic.Components package + the MindAttic.Web sites, and only ships what the pages need', () => {
+test('registry: the linked group is the MindAttic.Components package + the four sites, and only ships what the pages need', () => {
     const cfg = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'projects.json'), 'utf8'));
     const g = cfg.linkedGroups['mindattic-web'];
     assert.ok(g && g.package, 'group has a package');
@@ -794,7 +794,7 @@ test('registry: the linked group is the MindAttic.Components package + the MindA
     for (const slug of g.sites) {
         const s = bySlug.get(slug);
         assert.ok(s, `${slug} is in sites[]`);
-        assert.ok(s.sourceDir.startsWith('../MindAttic.Web/'), `${slug} lives in the monorepo`);
+        assert.ok(/^\.\.\/[^/]+$/.test(s.sourceDir), `${slug} is its own repo beside MindAttic.Deploy`);
         assert.deepEqual(s.files, ['index.htm'], `${slug} uploads only its page (no generated README.htm in production)`);
         assert.equal(s.stampFile, 'index.htm');
     }
@@ -934,5 +934,60 @@ test('split repos: a hook that edits the PACKAGE repo aborts (the tag must be th
     assert.equal(r.aborted, true, text());
     assert.match(text(), /changed 1 file\(s\) in the package repo/);
     assert.ok(!git(w.repo, 'tag', '--list').split('\n').includes('V2'), 'no tag');
+    assert.equal(calls.deploy.length, 0);
+});
+
+// --- one repo per site --------------------------------------------------------
+
+/** The split world with each site moved into its own repo (`a.test/`, ...) and origin; the site IS the repo root. */
+function makePerSiteWorld() {
+    const w = makeSplitWorld();
+    w.siteRepo = {}; w.siteOrigin = {};
+    for (const site of w.config.sites) {
+        const dir = path.join(w.root, site.slug);
+        const origin = path.join(w.root, `${site.slug}-origin.git`);
+        fs.mkdirSync(origin); spawnSync('git', ['init', '--bare', '-b', 'main', origin]);
+        fs.cpSync(path.join(w.sitesRepo, site.slug), dir, { recursive: true });
+        spawnSync('git', ['init', '-b', 'main', dir]);
+        git(dir, 'add', '-A'); git(dir, 'commit', '-m', 'site');
+        git(dir, 'remote', 'add', 'origin', origin); git(dir, 'push', 'origin', 'main');
+        site.sourceDir = site.slug;
+        w.siteRepo[site.slug] = dir; w.siteOrigin[site.slug] = origin;
+    }
+    w.siteFile = (slug) => path.join(w.root, slug, 'index.htm');
+    return w;
+}
+
+test('one repo per site: each site repo gets its own pin commit, pushed; the tag goes on the package repo only', async () => {
+    const w = makePerSiteWorld();
+    advancePackage(w);
+    const pkgHead = git(w.repo, 'rev-parse', 'HEAD');
+    const cdn = await startCdn(w);
+    try {
+        const { deps, calls, text } = makeDeps(w, cdn);
+        const r = await run(w, deps);
+        assert.ok(r.ok, text());
+        assert.equal(r.tag, 'V2');
+        assert.equal(git(w.repo, 'rev-parse', 'V2^{commit}'), pkgHead);
+        assert.equal(r.commits.length, MEMBERS.length);
+        for (const slug of MEMBERS) {
+            assert.equal(git(w.siteRepo[slug], 'log', '-1', '--pretty=%s'), `Pin ${PKG_SLUG} V2`, slug);
+            assert.equal(git(w.siteOrigin[slug], 'rev-parse', 'main'), git(w.siteRepo[slug], 'rev-parse', 'HEAD'), `${slug} pushed`);
+            assert.equal(git(w.siteRepo[slug], 'status', '--porcelain'), '', `${slug} clean`);
+        }
+        assert.deepEqual(calls.deploy.map((d) => d.slug), MEMBERS);
+    } finally { await cdn.close(); }
+});
+
+test('one repo per site: one dirty site repo aborts the whole group before anything is written', async () => {
+    const w = makePerSiteWorld();
+    advancePackage(w);
+    write(path.join(w.siteRepo['b.test'], 'scratch.txt'), 'uncommitted');
+    const before = MEMBERS.map((s) => git(w.siteRepo[s], 'rev-parse', 'HEAD'));
+    const { deps, calls, text } = makeDeps(w, null);
+    const r = await run(w, deps);
+    assert.equal(r.aborted, true, text());
+    assert.match(text(), /sites repo .*b\.test has 1 uncommitted change/);
+    assert.deepEqual(MEMBERS.map((s) => git(w.siteRepo[s], 'rev-parse', 'HEAD')), before);
     assert.equal(calls.deploy.length, 0);
 });

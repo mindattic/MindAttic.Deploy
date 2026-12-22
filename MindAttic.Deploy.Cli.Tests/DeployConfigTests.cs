@@ -26,7 +26,7 @@ public class DeployConfigTests
           "sites": [
             {
               "slug": "mindattic.com", // trailing comma below is intentional
-              "sourceDir": "../MindAttic.Web/mindattic.com",
+              "sourceDir": "../mindattic.com",
               "ftpRemotePath": "/",
             },
           ],
@@ -106,7 +106,7 @@ public class DeployConfigTests
           "sites": [
             {
               "slug": "mindattic.com",
-              "sourceDir": "../MindAttic.Web/mindattic.com",
+              "sourceDir": "../mindattic.com",
               "ftpRemotePath": "/",
               "files": ["index.htm", "about.htm"],
               "stampFile": "index.htm",

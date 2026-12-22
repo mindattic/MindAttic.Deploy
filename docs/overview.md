@@ -1,6 +1,6 @@
 # MindAttic.Deploy
 
-One command deploys every MindAttic web property: FTPS uploads for the root sites, a gated linked release of the MindAttic.Components asset package and the MindAttic.Web sites that load it, and push-to-deploy triggers for the Blazor apps.
+One command deploys every MindAttic web property: FTPS uploads for the root sites, a gated linked release of the MindAttic.Components asset package and the four sites that load it, and push-to-deploy triggers for the Blazor apps.
 
 ![Node.js](https://img.shields.io/badge/node.js-basic--ftp-339933) ![.NET](https://img.shields.io/badge/.NET-10.0-512BD4) ![CLI](https://img.shields.io/badge/CLI-Spectre.Console-blueviolet) ![Tests](https://img.shields.io/badge/tests-node%3Atest-brightgreen) ![Status](https://img.shields.io/badge/status-active-brightgreen) ![License](https://img.shields.io/badge/license-all%20rights%20reserved-lightgrey)
 
@@ -8,7 +8,7 @@ One command deploys every MindAttic web property: FTPS uploads for the root site
                     projects.json  (THE registry)
                     +--------------------------+--------------+
                     | sites[] + linkedGroups   |    apps[]    |
-                    | MindAttic.Web root sites |  Blazor/CI   |
+                    |    MindAttic root sites  |  Blazor/CI   |
                     +------------+-------------+------+-------+
                                  |                    |
                                  v                    v
@@ -42,7 +42,7 @@ The complete product, built or not, is written down in [SPEC.md](SPEC.md): every
 
 ## Features
 
-MindAttic.Deploy is the single repo that FTPS-deploys (or CI-fires) every MindAttic-owned web property: the `mindattic.com` root page, `mindatticcares.com`, `ryandebraal.com` and the `hyperspace` sub-folder (these four live in the [MindAttic.Web](https://github.com/mindattic/MindAttic.Web) repo, load their shared assets from the [MindAttic.Components](https://github.com/mindattic/MindAttic.Components) package, and deploy together with it as one linked group), the `idiotproof-replays` sub-folder site, and the GitHub-Actions-driven Blazor apps (IdeaCms enabled; the rest disabled with a note, including PersonaGallery, whose repo was never created — M.DPLY-T19 — and Cursory, whose repo is archived on GitHub and superseded by Unity.Cursory — M.DPLY-T18). Projects carry no deploy machinery of their own (no `deploy.ps1`, `deploy.bat`, `deploy.settings.json` or `node_modules/`): everything lives here.
+MindAttic.Deploy is the single repo that FTPS-deploys (or CI-fires) every MindAttic-owned web property: the `mindattic.com` root page, `mindatticcares.com`, `ryandebraal.com` and the `hyperspace` sub-folder (these four each live in their own repo, load their shared assets from the [MindAttic.Components](https://github.com/mindattic/MindAttic.Components) package, and deploy together with it as one linked group), the `idiotproof-replays` sub-folder site, and the GitHub-Actions-driven Blazor apps (IdeaCms enabled; the rest disabled with a note, including PersonaGallery, whose repo was never created — M.DPLY-T19 — and Cursory, whose repo is archived on GitHub and superseded by Unity.Cursory — M.DPLY-T18). Projects carry no deploy machinery of their own (no `deploy.ps1`, `deploy.bat`, `deploy.settings.json` or `node_modules/`): everything lives here.
 
 Each MindAttic repo's GitHub README is its project page; this repo renders and uploads nothing for individual projects.
 
@@ -54,7 +54,7 @@ Two front doors drive the exact same engine:
 What it ships:
 
 - **Root and sub-sites**: verbatim FTPS upload of a file glob or a whole directory tree, with a Last-Updated stamp.
-- **The linked group**: pin the next tag in every site page, run the hooks, stamp, commit, tag and push MindAttic.Web, verify the CDN, then upload every site in order.
+- **The linked group**: pin the next tag in every site page, run the hooks, stamp, commit, tag and push every repo, verify the CDN, then upload every site in order.
 - **Blazor apps**: commit staged paths and push the branch, which fires the project's own GitHub Actions workflow.
 - **preDeploy hooks**: `package-pull`, `powershell` and `dotnet-build` steps before an upload or push.
 - **Soft-disabled apps**: a disabled app prints its `disabledNote` and never half-fires.
@@ -94,7 +94,7 @@ A mode flag is required: --site, --sites, --uiux, --app or --apps.
 
 Flags (also accept --flag=value form):
   --site <slug>        site mode:    deploy a root site (a linked-group member deploys the WHOLE group:
-                       pin + commit + tag + push MindAttic.Web, CDN gate, then FTP for every site in the group)
+                       pin + commit + tag + push every repo, CDN gate, then FTP for every site in the group)
   --sites              site mode:    deploy every root site (linked group first, via the linked flow)
   --uiux | --package   linked mode:  publish MindAttic.Components and deploy the whole linked group
   --no-link            site mode:    ESCAPE HATCH -- deploy only the named site (loud warning)
@@ -130,7 +130,7 @@ Explicitly out of scope:
 
 ### Site mode
 
-`--site <slug>` and `--sites`. A member of a linked group never takes this path on its own: `--site <member>` and `--sites` send the group through the [linked flow](#linked-deploy) (unless `--no-link`). Plain site mode covers the site outside the group (`idiotproof-replays`) and `--no-link` runs (a `--no-link` stamp of a MindAttic.Web page is left uncommitted).
+`--site <slug>` and `--sites`. A member of a linked group never takes this path on its own: `--site <member>` and `--sites` send the group through the [linked flow](#linked-deploy) (unless `--no-link`). Plain site mode covers the site outside the group (`idiotproof-replays`) and `--no-link` runs (a `--no-link` stamp of a linked page is left uncommitted).
 
 1. Runs the site's `preDeploy[]` hooks (see below).
 2. If `stampFile` is set, rewrites (or inserts) a `<!-- Last Updated: <ISO-8601 UTC> -->` HTML comment at the top of that file. BOM-safe and idempotent: it replaces an existing stamp rather than stacking a new one on top.
@@ -153,7 +153,7 @@ Explicitly out of scope:
 
 | Kind | What it does | Notes |
 |---|---|---|
-| `package-pull` | `git -C <linked package sourceDir> pull --no-edit --no-rebase` (today `../MindAttic.Web`) | The folder comes from `linkedGroups` in `projects.json`. Fails loudly if it is not a git repo. Skipped inside the linked flow (its preflight already verified the repo). |
+| `package-pull` | `git -C <linked package sourceDir> pull --no-edit --no-rebase` (today `../MindAttic.Components`) | The folder comes from `linkedGroups` in `projects.json`. Fails loudly if it is not a git repo. Skipped inside the linked flow (its preflight already verified the repo). |
 | `powershell` | `powershell -NoProfile -ExecutionPolicy Bypass -File <file> [args...]` | `file` is resolved relative to the repo root; relative-looking `args` are resolved too. In the linked flow a hook with `tagArg` also receives the release tag. A hook with `dryRunArg` (e.g. `"-DryRun"`) receives that flag under `--dry-run`; use it for a hook that deploys by itself, because app-mode hooks otherwise run even in a dry run. |
 | `dotnet-build` | `dotnet build <project> -c <configuration> --nologo` | `configuration` defaults to `Release`. |
 
@@ -161,7 +161,7 @@ Every hook entry can set `"required": false` to make a failure non-fatal (it log
 
 ## Linked deploy
 
-The [MindAttic.Components](https://github.com/mindattic/MindAttic.Components) repo holds the shared jsDelivr asset package (its `web/` folder); the four sites that load their fonts, logos, theme art and Cyberspace engine from it live together in the [MindAttic.Web](https://github.com/mindattic/MindAttic.Web) repo. They are permanently linked. The group is declared in `projects.json` under `linkedGroups`:
+The [MindAttic.Components](https://github.com/mindattic/MindAttic.Components) repo holds the shared jsDelivr asset package (its `web/` folder); the four sites that load their fonts, logos, theme art and Cyberspace engine from it each live in their own repo ([mindattic.com](https://github.com/mindattic/mindattic.com), [ryandebraal.com](https://github.com/mindattic/ryandebraal.com), [mindatticcares.com](https://github.com/mindattic/mindatticcares.com), [Hyperspace](https://github.com/mindattic/Hyperspace)). They are permanently linked. The group is declared in `projects.json` under `linkedGroups`:
 
 ```jsonc
 "linkedGroups": {
@@ -173,7 +173,7 @@ The [MindAttic.Components](https://github.com/mindattic/MindAttic.Components) re
 }
 ```
 
-`sourceDir` is the repo; `cdnSubpath` is the folder jsDelivr serves as the package, so every asset URL is `https://cdn.jsdelivr.net/gh/mindattic/MindAttic.Components@V<n>/web/<path>`. `firstTag` is the release tag used while the repo has no whole-number tag yet. Every member site's `sourceDir` must be inside the package repo, or all of them inside one other repo (here `../MindAttic.Web/<site>`: the **split** layout). When split, the release tag is computed from and placed on the package repo's `HEAD`, the pin commit lands in the sites repo, and both repos are preflighted (clean, on `main`, not behind `origin`) and pushed; a hook that changes the package repo aborts the run. The tag this flow publishes and pins is the only asset version in the system; there is no global version key in `projects.json`.
+`sourceDir` is the repo; `cdnSubpath` is the folder jsDelivr serves as the package, so every asset URL is `https://cdn.jsdelivr.net/gh/mindattic/MindAttic.Components@V<n>/web/<path>`. `firstTag` is the release tag used while the repo has no whole-number tag yet. Every member site's `sourceDir` must be inside the package repo, or all of them outside it, sharing a repo or each in its own (here `../<site>`: the **split** layout). When split, the release tag is computed from and placed on the package repo's `HEAD`, a pin commit lands in each site repo, and every repo is preflighted (clean, on `main`, not behind `origin`) and pushed; a hook that changes the package repo aborts the run. The tag this flow publishes and pins is the only asset version in the system; there is no global version key in `projects.json`.
 
 Deploying any member (`--site ryandebraal.com`, `--site mindatticcares.com`, `--site hyperspace`, `--site mindattic.com`, `--sites`, or `--uiux`) runs the same flow (`src/linked.js`). It aborts before any FTP upload if a gate fails:
 
@@ -197,9 +197,8 @@ npm run deploy -- --site mindattic.com --no-link   # ESCAPE HATCH: this site onl
 
 Things to know:
 
-- **Commit your work first.** Any uncommitted change in MindAttic.Web aborts the run; the deploy commits only its own pins, splice output and stamps.
+- **Commit your work first.** Any uncommitted change in MindAttic.Components or a site repo aborts the run; the deploy commits only its own pins, splice output and stamps.
 - **After a deploy the repo is clean and pushed**: the pins and stamps are in the `Pin MindAttic.Components V<n>` commit that the tag points at.
-- **Pushing main of MindAttic.Web** can trigger its `sync-subscribers` GitHub workflow when the push touches the package paths it watches (it opens review PRs; it merges nothing). The pin commit itself touches only site folders.
 - The tag is pushed before the CDN gate (the gate needs the tag to exist). If the gate fails the tag stays (immutable) and nothing is uploaded; fix the cause and re-run: `HEAD` still carries the tag with matching pins, so it is reused.
 - If a push is rejected, the run aborts cleanly (nothing uploaded) and the commit and tag stay local; the next run reuses them and pushes.
 - `--no-link` requires `--site` or `--sites`, and `--with-tests` requires a linked deploy; both exit 2 otherwise instead of being silently ignored.
@@ -217,7 +216,7 @@ The Node pipeline is canonical.
 |---|---|
 | `npm run deploy -- --site <slug>` | Deploy one root or sub site (hooks + stamp + FTPS). A linked-group member deploys the whole group ([Linked deploy](#linked-deploy)). |
 | `npm run deploy -- --sites` | Deploy every entry in `sites[]` (the linked group first, via the linked flow, then the rest). |
-| `npm run deploy -- --uiux` (alias `--package`) | Publish MindAttic.Components (pin, commit, tag + push MindAttic.Web), verify the CDN, then deploy every linked site. |
+| `npm run deploy -- --uiux` (alias `--package`) | Publish MindAttic.Components (pin, commit, tag + push every repo), verify the CDN, then deploy every linked site. |
 | `npm run deploy -- --site <slug> --no-link` | Escape hatch: deploy only that site, skipping the linked flow (loud warning). |
 | `npm run deploy -- --uiux --with-tests` | Linked deploy that also runs `MindAttic.Components/web/tests` (`npm run test:local`) as a gate before publishing. |
 | `npm run deploy -- --app <slug>` | Deploy one Blazor/CI app (hooks + commit + push). |
@@ -254,7 +253,7 @@ Putting a MindAttic site or app online is the global `/publish` command, which s
 # App projects (IdeaCms, and the disabled ones, including PersonaGallery and Cursory):
 cd D:\Projects\MindAttic\MindAttic.Deploy && npm run deploy -- --app <slug>
 
-# The linked group (MindAttic.Components + MindAttic.Web's ryandebraal.com, mindatticcares.com, Hyperspace, mindattic.com):
+# The linked group (MindAttic.Components + ryandebraal.com, mindatticcares.com, Hyperspace, mindattic.com):
 # /publish from any of them runs the SAME linked flow (see "Linked deploy" above).
 cd D:\Projects\MindAttic\MindAttic.Deploy && npm run deploy -- --uiux              # from MindAttic.Components
 cd D:\Projects\MindAttic\MindAttic.Deploy && npm run deploy -- --site <slug>       # from a site (whole group deploys)
@@ -380,7 +379,7 @@ There is no CI deploy workflow: deploys run from the dev box.
 | Term | Meaning |
 |---|---|
 | **Root site / sub-site** | A verbatim FTPS-uploaded `sites[]` entry, not templated; only its Last-Updated stamp (and, for the linked group, its package pins) are rewritten. |
-| **Linked group** | One repo holding a jsDelivr package folder plus the site folders that load from it, always deployed together (`linkedGroups`; today `mindattic-web` = MindAttic.Web). |
+| **Linked group** | A repo holding a jsDelivr package folder plus the sites that load from it, always deployed together (`linkedGroups`; today `mindattic-web` = MindAttic.Components plus the four site repos). |
 | **Release tag** | The whole-number `V<n>` tag of MindAttic.Components a linked deploy publishes (or reuses) and pins in the sites (`MindAttic.Components@V<n>/web/`). |
 | **CDN gate** | The pre-FTP check that every package asset the sites use is live on jsDelivr at the release tag with the exact bytes. |
 | **App** | An `apps[]` entry: this repo commits and pushes a branch; the project's own GitHub Actions workflow performs the actual (Azure) deploy. |
@@ -406,4 +405,4 @@ This README covers how to build, run, and extend MindAttic.Deploy. For architect
 
 This repo has no LICENSE file. All rights reserved.
 
-Part of [MindAttic](https://mindattic.com) — see more projects at [github.com/mindattic](https://github.com/mindattic). Related: [MindAttic.Components](https://github.com/mindattic/MindAttic.Components), [MindAttic.Web](https://github.com/mindattic/MindAttic.Web) (mindattic.com, ryandebraal.com, mindatticcares.com, Hyperspace), [IdiotProof](https://github.com/mindattic/IdiotProof).
+Part of [MindAttic](https://mindattic.com) — see more projects at [github.com/mindattic](https://github.com/mindattic). Related: [MindAttic.Components](https://github.com/mindattic/MindAttic.Components), [mindattic.com](https://github.com/mindattic/mindattic.com), [ryandebraal.com](https://github.com/mindattic/ryandebraal.com), [mindatticcares.com](https://github.com/mindattic/mindatticcares.com), [Hyperspace](https://github.com/mindattic/Hyperspace), [IdiotProof](https://github.com/mindattic/IdiotProof).

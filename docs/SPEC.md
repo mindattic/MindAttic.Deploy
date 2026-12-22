@@ -152,7 +152,7 @@ proven by tests. Starts after MS-48 closes (M.DPLY-T70 requires M.DPLY-T12) and 
 Platform concerns it uses (`docs/ECOSYSTEM.md`): credentials — **MindAttic.Vault** (FTP credential, both front doors
 in E6); logging — **MindAttic.Log** (F4.3); UI controls — **MindAttic.Components** (package source and tag owner of
 the linked group); public web — the **MindAttic.Agency** server pipeline MAT-T236 (E6 builds on it).
-- **MindAttic.Web** (the four linked sites) is the main consumer.
+- **The four linked sites** (mindattic.com, ryandebraal.com, mindatticcares.com, Hyperspace) are the main consumer.
 - App repos (IdeaCms, Prose, Tutor, ThinkTank, TaxRateCollector, Gadfly, IdiotProof) own their workflows.
 
 ## 7. Release sequence

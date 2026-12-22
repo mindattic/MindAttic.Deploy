@@ -12,21 +12,21 @@ updated: 2026-10-03
 > README.md says how to build/run; this says how to think about the system.
 
 ## 1. The one sentence {#M.DPLY-§1}
-One pipeline that FTPS-deploys the MindAttic root sites (the MindAttic.Web sites and the `MindAttic.Components` asset package they load, as one linked group) and fires the GitHub-Actions deploys of the Blazor apps — from a single registry (`projects.json`) and a single FTP credential, with zero per-project deploy machinery.
+One pipeline that FTPS-deploys the MindAttic root sites (the four sites and the `MindAttic.Components` asset package they load, as one linked group) and fires the GitHub-Actions deploys of the Blazor apps — from a single registry (`projects.json`) and a single FTP credential, with zero per-project deploy machinery.
 
 ## 2. The product promise {#M.DPLY-§2}
 - **One repo, one install, one credential.** `npm install` once; one FTP credential, resolved per [M.DPLY-LAW-3](#M.DPLY-LAW-3). No per-project `deploy.ps1` / `deploy.settings.json` / `node_modules/`.
 - **One registry edits everything.** [`projects.json`](#M.DPLY-§4) has two target arrays — `sites[]` (verbatim root sites) and `apps[]` (Blazor/CI apps) — plus `linkedGroups`. Add/retag a target by editing only this file.
 - **Two pipelines.** Root sites (including the linked group) and apps. A run names one with a mode flag (`--site`, `--sites`, `--uiux`, `--app`, `--apps`); there is no default pipeline.
 - **Two front doors, one engine.** `npm run deploy` (Node) and `MindAttic.Deploy.Cli` (C#) both drive the *same* `src/deploy.js` pipeline — the CLI shells into node. See [M.DPLY-LAW-1](#M.DPLY-LAW-1).
-- **Linked deploy.** The MindAttic.Components repo holds the shared jsDelivr asset package (its `web/` folder); the four sites that load assets from it (`ryandebraal.com`, `mindatticcares.com`, `Hyperspace`, `mindattic.com`) live together in the MindAttic.Web repo; they are a permanent **linked group** (`linkedGroups` in `projects.json`): deploying any one deploys all of them — next tag pinned in the pages, hooks and stamps, one `Pin MindAttic.Components V<n>` commit, tag + push, CDN verified byte-exact, then FTP — and aborts before any upload if a gate fails. The flow is specified in [§4.3](#M.DPLY-§4); the code is `src/linked.js`.
+- **Linked deploy.** The MindAttic.Components repo holds the shared jsDelivr asset package (its `web/` folder); the four sites that load assets from it (`ryandebraal.com`, `mindatticcares.com`, `Hyperspace`, `mindattic.com`) each live in their own repo; they are a permanent **linked group** (`linkedGroups` in `projects.json`): deploying any one deploys all of them — next tag pinned in the pages, hooks and stamps, one `Pin MindAttic.Components V<n>` commit per site repo, tag + push, CDN verified byte-exact, then FTP — and aborts before any upload if a gate fails. The flow is specified in [§4.3](#M.DPLY-§4); the code is `src/linked.js`.
 - **Project pages live on GitHub.** Each MindAttic repo's GitHub README is its project page; this repo renders and uploads nothing per project.
 
 ## 3. What it is NOT {#M.DPLY-§3}
 - **NOT a component library.** It does not own fonts, the Cyberspace effects, or theme CSS — those live in `MindAttic.Components` and are loaded at runtime via jsDelivr or spliced by its sync scripts. This repo only *invokes* those scripts as `preDeploy` hooks.
 - **NOT a project-page generator.** Each repo's GitHub README is its project page; adding a README renderer here is a regression.
 - **NOT a remote cleaner.** It never deletes files on the FTP host; stale remote files are removed by hand.
-- **NOT the editor of component sources.** For the linked group it rewrites the tag pins and stamps in the sites' pages, commits and pushes them in MindAttic.Web, and tags and pushes MindAttic.Components; it never edits files inside `MindAttic.Components/web` (`components/`, `assets/`, `themes/`).
+- **NOT the editor of component sources.** For the linked group it rewrites the tag pins and stamps in the sites' pages, commits and pushes them in each site's repo, and tags and pushes MindAttic.Components; it never edits files inside `MindAttic.Components/web` (`components/`, `assets/`, `themes/`).
 - **NOT the host of per-project deploy state.** Projects carry no `scripts/cli/`, `deploy.bat`, `deploy.settings.json` or marker-block deploy files of their own; adding them is a regression.
 - **NOT the actual app deployer for Blazor apps.** For `apps[]` entries it commits + pushes a branch; the project's *own* GitHub Actions workflow does the real Azure push.
 - **NOT a SemVer project.** Whole-number versioning only ([HOUSE-LAW-1](../../MindAttic.HouseRules.md#HOUSE-LAW-1)), including the MindAttic.Components release tags the linked deploy publishes and pins (`V1`, `V2`, … never `v1.1.1`).
@@ -39,7 +39,7 @@ One pipeline that FTPS-deploys the MindAttic root sites (the MindAttic.Web sites
                     projects.json  (THE registry)
                     ┌──────────────────────────┬──────────────┐
                     │ sites[] + linkedGroups   │    apps[]    │
-                    │ MindAttic.Web root sites │  Blazor / CI │
+                    │  MindAttic root sites   │  Blazor / CI │
                     └────────────┬─────────────┴──────┬───────┘
                                  │                    │
                                  ▼                    ▼
@@ -72,7 +72,7 @@ One pipeline that FTPS-deploys the MindAttic root sites (the MindAttic.Web sites
 - **AppProfile** — a Blazor / GitHub-Actions deploy target (`slug`, `repo`, `branch`, `workflow`, `disabled`, `disabledNote`, `stageOnly[]`, `commitMessage`, `preDeploy[]`).
 - **HookProfile** — a `preDeploy` step: `kind` ∈ {`package-pull`, `powershell`, `dotnet-build`}, plus `required`; a powershell hook may declare `tagArg`, the flag that receives the linked release tag (mindattic.com's component splice, `MindAttic.Components/web/build/build-sites.ps1`, takes no tag: it pins the MindAttic.Components release named in that repo's `web/sites.json`). `package-pull` runs `git pull` in the linked package's `sourceDir`.
 - **DeployConfig** — the deserialized `projects.json` (`sites`, `apps`, `linkedGroups`).
-- **Linked group** — a repo holding a jsDelivr package folder plus the site folders that load from it, either in the same repo or all in one other repo (`linkedGroups`): `mindattic-web` = package `MindAttic.Components` (repo `mindattic/MindAttic.Components` at `../MindAttic.Components`, `cdnSubpath` `web`, `firstTag` `V1`, branch `main`) + sites `ryandebraal.com` → `mindatticcares.com` → `hyperspace` → `mindattic.com`, each with `sourceDir` `../MindAttic.Web/<folder>`. Package URLs are `https://cdn.jsdelivr.net/gh/mindattic/MindAttic.Components@V<n>/web/<path>`. The listed order is the FTP order. Deploying any member deploys all.
+- **Linked group** — a repo holding a jsDelivr package folder plus the site folders that load from it, either in the same repo or in other repos (one shared, or one per site) (`linkedGroups`): `mindattic-web` = package `MindAttic.Components` (repo `mindattic/MindAttic.Components` at `../MindAttic.Components`, `cdnSubpath` `web`, `firstTag` `V1`, branch `main`) + sites `ryandebraal.com` → `mindatticcares.com` → `hyperspace` → `mindattic.com`, each with `sourceDir` `../<site>`. Package URLs are `https://cdn.jsdelivr.net/gh/mindattic/MindAttic.Components@V<n>/web/<path>`. The listed order is the FTP order. Deploying any member deploys all.
 
 ### 4.3 Key services (VERBS)
 - **Mode guard** — `src/deploy.js` refuses a run with none of `--site`/`--sites`/`--uiux`/`--app`/`--apps` (usage, exit 2).
@@ -87,7 +87,7 @@ One pipeline that FTPS-deploys the MindAttic root sites (the MindAttic.Web sites
   7. **CDN gate** (`buildCdnChecks` + `verifyCdn`) — every package URL the pages use (literal URLs, plus every file listed in `<cdnSubpath>/assets-manifest.json` under each site's domain folder, which covers URLs built at runtime from a base prefix) must return HTTP 200 on jsDelivr at the release tag with `access-control-allow-origin: *` and a `content-length` equal to the file in the package folder. Directory-like base URLs and documentation placeholders (`@<tag>/<path>`) are not fetched. Failures retry in shared backoff rounds (default 3 minutes total); a dry run never waits. A tag that is published but fails the gate stays; the next run reuses it.
   8. **FTP** — the committed pages upload in group order over one connection (no second stamp), reconnecting before the next site if an upload closed it; a failing site does not stop the others; the exit code is non-zero if any failed. `--sites` deploys non-member sites after the group. The summary reports whether the repo is clean and in sync with `origin/main`.
 
-  `--dry-run` changes nothing (no fetch, pin edit, hook, stamp, commit, tag, push, FTP connect or upload) and prints the whole plan; gates that would abort print `[WOULD ABORT]`. `--with-tests` (runs `<cdnSubpath>/tests`) is accepted only on a linked deploy. Pushing `main` of MindAttic.Web triggers its `sync-subscribers` workflow only when the push touches the package paths that workflow watches; the pin commit touches only site folders.
+  `--dry-run` changes nothing (no fetch, pin edit, hook, stamp, commit, tag, push, FTP connect or upload) and prints the whole plan; gates that would abort print `[WOULD ABORT]`. `--with-tests` (runs `<cdnSubpath>/tests`) is accepted only on a linked deploy.
 - **App deploy** (`runAppMode` / `deployOneApp`) — run `preDeploy`, `git add` `stageOnly`, commit if staged, push `branch` to fire the project's workflow; disabled apps print their note and exit 0.
 - **preDeploy hooks** (`executePreDeploy`) — `runPackagePull` (git pull in the linked package's `sourceDir`, read from `projects.json`), `runPowershellHook`, `runDotnetBuildHook`.
 - **Credential load** — the C# CLI (`DeployRunner.RunNode`) reads MindAttic.Vault (`FtpCredentialStore.Default.TryGetJson()`, `%APPDATA%\MindAttic\Ftp\ftp.json`) and, when it has content, passes it to node as `MINDATTIC_FTP_JSON`; `loadFtpSettings` in `src/deploy.js` resolves `MINDATTIC_FTP_JSON` env → `secrets/ftp.json`; FTPS via `accessFtp`.
@@ -95,7 +95,7 @@ One pipeline that FTPS-deploys the MindAttic root sites (the MindAttic.Web sites
 
 ## 5. The Laws {#M.DPLY-§5}
 This project **inherits all org-wide laws** from [`MindAttic.HouseRules.md`](../../MindAttic.HouseRules.md) by reference — they are not restated here. Most directly load-bearing for this repo:
-- [HOUSE-LAW-1 — Whole-number versioning](../../MindAttic.HouseRules.md#HOUSE-LAW-1) (assembly `Version` *and* the MindAttic.Web `V<n>` release tag the linked deploy pins).
+- [HOUSE-LAW-1 — Whole-number versioning](../../MindAttic.HouseRules.md#HOUSE-LAW-1) (assembly `Version` *and* the MindAttic.Components `V<n>` release tag the linked deploy pins).
 - [HOUSE-LAW-2 — Soft-disable, never hard-delete](../../MindAttic.HouseRules.md#HOUSE-LAW-2) (an `apps[]` entry is disabled with a note, never deleted, until infra exists).
 - [HOUSE-LAW-3 — Credentials resolve through MindAttic.Vault](../../MindAttic.HouseRules.md#HOUSE-LAW-3) (FTP creds; see [M.DPLY-LAW-3](#M.DPLY-LAW-3)).
 - [HOUSE-LAW-6 — One engine, many front doors](../../MindAttic.HouseRules.md#HOUSE-LAW-6) (the CLI and `npm run deploy` drive the same `src/deploy.js`; see [M.DPLY-LAW-1](#M.DPLY-LAW-1)).

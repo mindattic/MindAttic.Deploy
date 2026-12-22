@@ -145,19 +145,19 @@
   "sites": [
     {
       "slug":          "mindattic.com",
-      "sourceDir":     "../MindAttic.Web/mindattic.com",
+      "sourceDir":     "../mindattic.com",
       "ftpRemotePath": "/mindattic.com",
       "files":         ["index.htm", "privacy-policy.htm", "terms-of-service.htm", "data-deletion.htm", "legal.css"],
       "stampFile":     "index.htm",
       "preDeploy": [
         { "kind": "package-pull", "required": true },
         { "kind": "powershell",   "file": "../MindAttic.Components/web/build/build-sites.ps1", "args": ["-Site", "mindattic.com"], "tagArg": "-Tag", "required": true },
-        { "kind": "powershell",   "file": "../MindAttic.Web/mindattic.com/tools/build-projects.ps1", "required": true }
+        { "kind": "powershell",   "file": "../mindattic.com/tools/build-projects.ps1", "required": true }
       ]
     },
     {
       "slug":          "mindatticcares.com",
-      "sourceDir":     "../MindAttic.Web/mindatticcares.com",
+      "sourceDir":     "../mindatticcares.com",
       "ftpRemotePath": "/mindatticcares.com",
       "files":         ["index.htm"],
       "stampFile":     "index.htm",
@@ -167,7 +167,7 @@
     },
     {
       "slug":          "ryandebraal.com",
-      "sourceDir":     "../MindAttic.Web/ryandebraal.com",
+      "sourceDir":     "../ryandebraal.com",
       "ftpRemotePath": "/",
       "files":         ["index.htm"],
       "stampFile":     "index.htm",
@@ -177,7 +177,7 @@
     },
     {
       "slug":          "hyperspace",
-      "sourceDir":     "../MindAttic.Web/Hyperspace",
+      "sourceDir":     "../Hyperspace",
       "ftpRemotePath": "/mindattic.com/hyperspace",
       "files":         ["index.htm"],
       "stampFile":     "index.htm",
@@ -187,24 +187,24 @@
     },
     {
       "slug":          "idiotproof-replays",
-      "sourceDir":     "../MindAttic.Web/mindattic.com/idiotproof",
+      "sourceDir":     "../mindattic.com/idiotproof",
       "ftpRemotePath": "/mindattic.com/idiotproof",
       "uploadDir":     true
     },
     {
       "slug":          "mindattic-projects",
-      "sourceDir":     "../MindAttic.Web/mindattic.com/projects",
+      "sourceDir":     "../mindattic.com/projects",
       "ftpRemotePath": "/mindattic.com/projects",
       "uploadDir":     true,
       "changedOnly":   true,
-      "$comment":      "The projects showcase (M.WEB-T97, docs in MindAttic.Web/docs/SHOWCASE.md). A follower of the mindattic-web group: deploying mindattic.com builds it with mindattic.com's build-projects.ps1 hook, commits it with the pin and uploads it after the group. changedOnly keeps a sha256 manifest (.deploy-manifest.json) in the remote folder and sends only files that differ. `--site mindattic-projects` deploys it alone, running its own hook.",
+      "$comment":      "The projects showcase (M.WEB-T97, docs in mindattic.com/docs/SHOWCASE.md). A follower of the mindattic-web group: deploying mindattic.com builds it with mindattic.com's build-projects.ps1 hook, commits it with the pin and uploads it after the group. changedOnly keeps a sha256 manifest (.deploy-manifest.json) in the remote folder and sends only files that differ. `--site mindattic-projects` deploys it alone, running its own hook.",
       "preDeploy": [
-        { "kind": "powershell", "file": "../MindAttic.Web/mindattic.com/tools/build-projects.ps1", "required": true }
+        { "kind": "powershell", "file": "../mindattic.com/tools/build-projects.ps1", "required": true }
       ]
     },
     {
       "slug":          "mindattic-privacy",
-      "sourceDir":     "../MindAttic.Web/mindattic.com/privacy",
+      "sourceDir":     "../mindattic.com/privacy",
       "ftpRemotePath": "/mindattic.com/privacy",
       "uploadDir":     true
     },

@@ -40,7 +40,7 @@ public sealed class HookProfile
 
 /// <summary>
 /// A permanently linked set: a package repo (MindAttic.Components) whose package folder (cdnSubpath, web) is served over jsDelivr, plus the sites that
-/// consume it (in the package repo, or all in one other repo such as MindAttic.Web). Deploying ANY member deploys the whole group (see src/linked.js).
+/// consume it (in the package repo, or in other repos, such as one per site). Deploying ANY member deploys the whole group (see src/linked.js).
 /// </summary>
 public sealed class LinkedGroup
 {
