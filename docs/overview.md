@@ -115,7 +115,7 @@ Everything that ships via FTP or via a `git push` that fires a GitHub Actions wo
 
 | Key | What it is | Shipped how | Entries |
 |---|---|---|---|
-| `sites[]` | Verbatim root/sub-site upload, not templated | FTPS upload of a `files[]` glob (or a whole directory tree via `uploadDir`) to `ftpRemotePath` | mindattic.com (root), mindatticcares.com, ryandebraal.com, hyperspace, idiotproof-replays, mindattic-projects, mindattic-privacy, knowyourmech, tabbywasreal |
+| `sites[]` | Verbatim root/sub-site upload, not templated | FTPS upload of a `files[]` glob (or a whole directory tree via `uploadDir`) to `ftpRemotePath` | mindattic.com (root), mindatticcares.com, ryandebraal.com, hyperspace, idiotproof-replays, mindattic-projects, mindattic-privacy, knowyourmech, tabbywasreal, onethousandmiles |
 | `linkedGroups` | Sites that are inseparable from a shared package (in its repo, or all in one other repo) | The linked flow ([Linked deploy](#linked-deploy)): pin, hooks, stamp, commit, tag, push, CDN gate, then FTP of every member site | `mindattic-web` = MindAttic.Components (package folder `web`) + ryandebraal.com + mindatticcares.com + hyperspace + mindattic.com |
 | `apps[]` | Blazor / GitHub-Actions-driven deploy | `git commit` (of `stageOnly` paths) + `git push <branch>`, which fires the project's own `.github/workflows/<workflow>` (the real Azure push happens there, not here) | cursory, personagallery, ideas, gadfly (enabled; gadfly's deploy is its `tools/deploy-azure.ps1` run as the preDeploy hook: migrations first, then zip deploy and health/login smoke checks); prose (local-only), idiotproof, taxratecollector, thinktank, tutor, mindatticfrontend (disabled, each with a `disabledNote` explaining exactly why) |
 

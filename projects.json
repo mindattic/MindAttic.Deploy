@@ -228,6 +228,17 @@
       "preDeploy": [
         { "kind": "powershell", "file": "../TabbyWasReal/tools/build-site.ps1", "required": true }
       ]
+    },
+    {
+      "slug":          "onethousandmiles",
+      "sourceDir":     "../OneThousandMiles.Game/dist/site",
+      "ftpRemotePath": "/mindattic.com/onethousandmiles",
+      "uploadDir":     true,
+      "changedOnly":   true,
+      "$comment":      "Standalone browser game (not in the mindattic-web linked group). The build hook writes dist/site/ before the upload (M.DPLY-T95). This is only the page: its online rooms need the game server on mindattic-01, installed by OneThousandMiles.Game/tools/deploy-server.ps1, so deploy that first. changedOnly because Babylon.js is 9 MB.",
+      "preDeploy": [
+        { "kind": "powershell", "file": "../OneThousandMiles.Game/tools/build-site.ps1", "required": true }
+      ]
     }
   ]
 }
