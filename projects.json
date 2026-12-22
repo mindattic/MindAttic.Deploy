@@ -217,6 +217,17 @@
       "preDeploy": [
         { "kind": "powershell", "file": "../KnowYourMech/tools/build-site.ps1", "required": true }
       ]
+    },
+    {
+      "slug":          "tabbywasreal",
+      "sourceDir":     "../TabbyWasReal/dist/site",
+      "ftpRemotePath": "/mindattic.com/tabbywasreal",
+      "uploadDir":     true,
+      "changedOnly":   true,
+      "$comment":      "Standalone browser game (not in the mindattic-web linked group). The build hook writes dist/site/ from the repo's tracked files before the upload (TWR-T37 / M.DPLY-T94). changedOnly because it is about 20 MB and mostly pictures, video and Babylon.js.",
+      "preDeploy": [
+        { "kind": "powershell", "file": "../TabbyWasReal/tools/build-site.ps1", "required": true }
+      ]
     }
   ]
 }
