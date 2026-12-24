@@ -333,7 +333,7 @@ lib/local-packages/                vendored MindAttic.Vault .nupkg, git-tracked 
 scripts/
   publish.ps1                     dotnet publish -> artifacts\MindAttic.Deploy.exe (single-file, win-x64)
   ensure-fresh.ps1                 republishes only if sources changed newer than the exe
-run.ps1, run.bat                   the shared run menu (1 Redeploy to <Release folder>\MindAttic.Deploy, 2 Run Debug, 3 Run Release)
+run.ps1, run.bat                   the shared run menu (1 Run, 2 Redeploy to <Release folder>\MindAttic.Deploy, 3 Exit)
 tools/
   codex.ps1                        Codex doctor + digest generator for docs/
   build-readme.ps1                 regenerates README.htm from this file (shared engine)
