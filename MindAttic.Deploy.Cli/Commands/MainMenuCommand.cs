@@ -37,7 +37,10 @@ public sealed class MainMenuCommand : Command
                 roster.Config.Apps.Select(a => AppPrefix + a.Slug));
         }
 
-        var picks = AnsiConsole.Prompt(prompt);
+        List<string> picks;
+        try { picks = AnsiConsole.Prompt(prompt); }
+        catch (Exception ex) when (DeployLog.Failed(ex, "The menu")) { throw; }
+        DeployLog.For("Cli").Information("Picked in the menu: {Picks:l}", picks.Count == 0 ? "nothing" : string.Join(", ", picks));
         if (picks.Count == 0)
         {
             AnsiConsole.MarkupLine("[grey]Nothing selected; exiting.[/]");

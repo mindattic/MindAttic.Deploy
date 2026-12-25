@@ -289,7 +289,7 @@ FTP credentials resolve in this order (implemented in [DeployRunner.cs](../MindA
 
 | Priority | Source | Notes |
 |---|---|---|
-| 1 | **MindAttic.Vault**: `%APPDATA%\MindAttic\Ftp\ftp.json` via `FtpCredentialStore.Default.TryGetJson()` (`MindAttic.Vault` NuGet 2.0.0, referenced by `MindAttic.Deploy.Cli`) | Only reachable through the C# CLI. `DeployRunner.RunNode` reads the Vault file and, when it has content, forwards it to the child `node` process as the `MINDATTIC_FTP_JSON` environment variable. `src/deploy.js` itself needs no Vault-awareness; the C# layer bridges into the same env-var seam. |
+| 1 | **MindAttic.Vault**: `%APPDATA%\MindAttic\Ftp\ftp.json` via `FtpCredentialStore.Default.TryGetJson()` (`MindAttic.Vault` NuGet 10.0.0, referenced by `MindAttic.Deploy.Cli`) | Only reachable through the C# CLI. `DeployRunner.RunNode` reads the Vault file and, when it has content, forwards it to the child `node` process as the `MINDATTIC_FTP_JSON` environment variable. `src/deploy.js` itself needs no Vault-awareness; the C# layer bridges into the same env-var seam. |
 | 2 | **The `MINDATTIC_FTP_JSON` environment variable**, if already set on the process | Left completely untouched when Vault has nothing to contribute. This is the seam a CI runner (which has no `%APPDATA%\MindAttic`) would use. |
 | 3 | **`secrets/ftp.json`** (gitignored) | Read directly by `deploy.js` only when neither of the above supplied anything. Copy `secrets/ftp.json.template` to `secrets/ftp.json` and fill in real values on a fresh checkout with no Vault entry yet. |
 
@@ -307,11 +307,11 @@ FTP credentials resolve in this order (implemented in [DeployRunner.cs](../MindA
 
 Optional: `"servername"` (SNI hostname to validate the TLS cert against, when connecting by IP or a host whose cert does not cover the connection hostname) and `"rejectUnauthorized": false` (only for a legacy or self-signed host you explicitly trust; it disables certificate validation, that is MITM protection, for that connection).
 
-Credentials never live in source or in any uploaded file: `secrets/ftp.json` is gitignored and `MINDATTIC_FTP_JSON` is only ever an environment variable or a Vault-backed local file. `MindAttic.Vault` itself is restored from a vendored `.nupkg` in `lib/local-packages/` (git-tracked, via the repo-root `NuGet.config`) since GitHub-hosted CI runners have no access to a developer's local NuGet feed. Bump the vendored `.nupkg` and the CLI's `PackageReference` version together whenever MindAttic.Vault ships a new release.
+Credentials never live in source or in any uploaded file: `secrets/ftp.json` is gitignored and `MINDATTIC_FTP_JSON` is only ever an environment variable or a Vault-backed local file. `MindAttic.Vault` and `MindAttic.Log` are restored from vendored `.nupkg` files in `lib/local-packages/` (git-tracked, via the repo-root `NuGet.config`) since GitHub-hosted CI runners have no access to a developer's local NuGet feed. Bump a vendored `.nupkg` and the CLI's `PackageReference` version together.
 
 ## Run log
 
-Every engine run writes to `%APPDATA%\MindAttic\Logging\MindAttic.Deploy\MindAttic.Log.db`; read it with the MindAttic.Log Reader. It shows what was deployed where, from which commit, which files were sent, how it ended and how long it took, plus refused command lines and unhandled exceptions. Passwords and tokens are masked. If the log can't be written, the run prints one line on stderr and deploys anyway. Ctrl+C leaves a run's start row without an end row. Set `MINDATTIC_DEPLOY_LOG_DB` to log to another file.
+Every engine run, and every `MindAttic.Deploy.exe` run, writes to `%APPDATA%\MindAttic\Logging\MindAttic.Deploy\MindAttic.Log.db`; read it with the MindAttic.Log Reader. It shows what was deployed where, from which commit, which files were sent, how it ended and how long it took, plus refused command lines and unhandled exceptions. Passwords and tokens are masked. If the log can't be written, the run prints one line on stderr and deploys anyway. Ctrl+C leaves a run's start row without an end row. Set `MINDATTIC_DEPLOY_LOG_DB` to log to another file.
 
 ## Project layout
 
@@ -328,13 +328,14 @@ MindAttic.Deploy.Cli/            C# console app (net10.0, Spectre.Console.Cli, a
                                   VersionCommand, MainMenuCommand (the interactive default)
   Services/
     DeployRunner.cs               shells into node --use-system-ca src/deploy.js; bridges MindAttic.Vault creds
+    DeployLog.cs                   the CLI's rows in MindAttic.Log (Serilog)
     ProjectRoster.cs               resolves the repo root and deserializes projects.json
   Models/DeployConfig.cs          typed projects.json shape (SiteProfile / AppProfile / HookProfile / linked groups)
 secrets/
   ftp.json                       gitignored FTP credentials (real value present on this dev box)
   ftp.json.template               starting point for a fresh checkout
 artifacts/                        published MindAttic.Deploy.exe (gitignored; produced by scripts/publish.ps1)
-lib/local-packages/                vendored MindAttic.Vault .nupkg, git-tracked so CI can restore it
+lib/local-packages/                vendored MindAttic.Vault and MindAttic.Log .nupkg files, git-tracked so CI can restore it
 scripts/
   publish.ps1                     dotnet publish -> artifacts\MindAttic.Deploy.exe (single-file, win-x64)
   ensure-fresh.ps1                 republishes only if sources changed newer than the exe

@@ -18,7 +18,11 @@ public sealed class ProjectRoster
         Config = config;
     }
 
-    public static ProjectRoster Load() => Load(AppContext.BaseDirectory);
+    public static ProjectRoster Load()
+    {
+        try { return Load(AppContext.BaseDirectory); }
+        catch (Exception ex) when (DeployLog.Failed(ex, "Loading projects.json")) { throw; }
+    }
 
     internal static ProjectRoster Load(string startDir)
     {

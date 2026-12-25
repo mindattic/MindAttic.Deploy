@@ -1,11 +1,20 @@
+using System.Diagnostics;
 using MindAttic.Deploy.Cli.Commands;
+using MindAttic.Deploy.Cli.Services;
+using Serilog.Events;
 using Spectre.Console.Cli;
+
+DeployLog.WatchProcess();
+DeployLog.Start();
+var version = typeof(VersionCommand).Assembly.GetName().Version?.ToString(3);
+DeployLog.For("Cli").Information("MindAttic.Deploy {Version:l} started: {Arguments:l}", version, DeployLog.DescribeArgs(args));
+var clock = Stopwatch.StartNew();
 
 // CommandApp<T> with a typed default eats top-level options before any command-name lookup,
 // so `--version` / `-v` would fall through to the menu unless we short-circuit here.
 if (args.Length == 1 && (args[0] == "--version" || args[0] == "-v"))
 {
-    return new VersionCommand().Execute(null!);
+    return Ended(new VersionCommand().Execute(null!));
 }
 
 var app = new CommandApp<MainMenuCommand>();
@@ -47,4 +56,13 @@ app.Configure(config =>
         .WithDescription("Print version and exe path.");
 });
 
-return await app.RunAsync(args);
+return Ended(await app.RunAsync(args));
+
+// Logs how the run ended and passes its exit code on; an exception that gets past here is DeployLog.WatchProcess's.
+int Ended(int code)
+{
+    DeployLog.For("Cli").Write(code == 0 ? LogEventLevel.Information : LogEventLevel.Error,
+        "Run ended with exit code {ExitCode} after {Seconds} s", code, Math.Round(clock.Elapsed.TotalSeconds, 1));
+    DeployLog.Close();
+    return code;
+}

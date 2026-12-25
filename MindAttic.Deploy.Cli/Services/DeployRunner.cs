@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using MindAttic.Vault.Credentials;
+using Serilog.Events;
 using Spectre.Console;
 
 namespace MindAttic.Deploy.Cli.Services;
@@ -85,13 +86,23 @@ public sealed class DeployRunner
         AnsiConsole.MarkupLine($"[grey]> node --use-system-ca {Markup.Escape(string.Join(' ', args))}[/]");
         AnsiConsole.MarkupLine($"[grey]  cwd: {Markup.Escape(_repoRoot)}[/]");
 
+        // The engine logs the deploy itself, under this run's id.
+        psi.EnvironmentVariables[DeployLog.RunEnvVar] = DeployLog.RunId;
+        var command = string.Join(' ', args);
+        var clock = Stopwatch.StartNew();
+        DeployLog.For("Cli").Information("Running node {Command:l} in {RepoRoot:l}", command, _repoRoot);
+
         try
         {
             using var p = Process.Start(psi)
                 ?? throw new InvalidOperationException("Failed to start node.");
             p.WaitForExit();
+            DeployLog.StopHereIfInterrupted();
+            DeployLog.For("Cli").Write(p.ExitCode == 0 ? LogEventLevel.Information : LogEventLevel.Error,
+                "node {Command:l} exited {ExitCode} after {Seconds} s", command, p.ExitCode, Math.Round(clock.Elapsed.TotalSeconds, 1));
             return p.ExitCode;
         }
+        catch (Exception ex) when (DeployLog.Failed(ex, "Running node")) { throw; }
         catch (System.ComponentModel.Win32Exception ex) when (ex.NativeErrorCode == 2)
         {
             AnsiConsole.MarkupLine("[red]Could not find `node` on PATH. Install Node.js (nodejs.org) and re-run.[/]");
