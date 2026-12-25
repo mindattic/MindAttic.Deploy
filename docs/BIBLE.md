@@ -12,12 +12,12 @@ updated: 2026-10-03
 > README.md says how to build/run; this says how to think about the system.
 
 ## 1. The one sentence {#M.DPLY-§1}
-One pipeline that FTPS-deploys the MindAttic root sites (the four sites and the `MindAttic.Components` asset package they load, as one linked group) and fires the GitHub-Actions deploys of the Blazor apps — from a single registry (`projects.json`) and a single FTP credential, with zero per-project deploy machinery.
+One pipeline that FTPS-deploys the MindAttic root sites (the four sites and the `MindAttic.Components` asset package they load, as one linked group) and can fire the GitHub-Actions deploys of server apps (all disabled since Azure was decommissioned, MAT-T297) — from a single registry (`projects.json`) and a single FTP credential, with zero per-project deploy machinery.
 
 ## 2. The product promise {#M.DPLY-§2}
 - **One repo, one install, one credential.** `npm install` once; one FTP credential, resolved per [M.DPLY-LAW-3](#M.DPLY-LAW-3). No per-project `deploy.ps1` / `deploy.settings.json` / `node_modules/`.
 - **One registry edits everything.** [`projects.json`](#M.DPLY-§4) has two target arrays — `sites[]` (verbatim root sites) and `apps[]` (Blazor/CI apps) — plus `linkedGroups`. Add/retag a target by editing only this file.
-- **Two pipelines.** Root sites (including the linked group) and apps. A run names one with a mode flag (`--site`, `--sites`, `--uiux`, `--app`, `--apps`); there is no default pipeline.
+- **Two pipelines.** Root sites (including the linked group), the live one, and apps, whose targets are all disabled today. A run names one with a mode flag (`--site`, `--sites`, `--uiux`, `--app`, `--apps`); there is no default pipeline.
 - **Two front doors, one engine.** `npm run deploy` (Node) and `MindAttic.Deploy.Cli` (C#) both drive the *same* `src/deploy.js` pipeline — the CLI shells into node. See [M.DPLY-LAW-1](#M.DPLY-LAW-1).
 - **Linked deploy.** The MindAttic.Components repo holds the shared jsDelivr asset package (its `web/` folder); the four sites that load assets from it (`ryandebraal.com`, `mindatticcares.com`, `Hyperspace`, `mindattic.com`) each live in their own repo; they are a permanent **linked group** (`linkedGroups` in `projects.json`): deploying any one deploys all of them — next tag pinned in the pages, hooks and stamps, one `Pin MindAttic.Components V<n>` commit per site repo, tag + push, CDN verified byte-exact, then FTP — and aborts before any upload if a gate fails. The flow is specified in [§4.3](#M.DPLY-§4); the code is `src/linked.js`.
 - **Project pages live on GitHub.** Each MindAttic repo's GitHub README is its project page; this repo renders and uploads nothing per project.
@@ -28,7 +28,7 @@ One pipeline that FTPS-deploys the MindAttic root sites (the four sites and the 
 - **NOT a remote cleaner.** It never deletes files on the FTP host; stale remote files are removed by hand.
 - **NOT the editor of component sources.** For the linked group it rewrites the tag pins and stamps in the sites' pages, commits and pushes them in each site's repo, and tags and pushes MindAttic.Components; it never edits files inside `MindAttic.Components/web` (`components/`, `assets/`, `themes/`).
 - **NOT the host of per-project deploy state.** Projects carry no `scripts/cli/`, `deploy.bat`, `deploy.settings.json` or marker-block deploy files of their own; adding them is a regression.
-- **NOT the actual app deployer for Blazor apps.** For `apps[]` entries it commits + pushes a branch; the project's *own* GitHub Actions workflow does the real Azure push.
+- **NOT the actual app deployer for Blazor apps.** For `apps[]` entries it commits + pushes a branch; the project's *own* GitHub Actions workflow does the real deploy.
 - **NOT a SemVer project.** Whole-number versioning only ([HOUSE-LAW-1](../../MindAttic.HouseRules.md#HOUSE-LAW-1)), including the MindAttic.Components release tags the linked deploy publishes and pins (`V1`, `V2`, … never `v1.1.1`).
 - **NOT a renderer.** `sites[]` files are uploaded verbatim (only the Last-Updated stamp and the linked group's tag pins are rewritten); nothing is templated.
 - **NOT a committer of anyone's work.** The linked deploy commits only its own pin, splice and stamp changes inside the group's site folders; any other uncommitted change aborts the run, and a hook that touches a file outside those folders aborts it too.
@@ -64,9 +64,10 @@ One pipeline that FTPS-deploys the MindAttic root sites (the four sites and the 
 - **`projects.json`** — the registry (`sites[]`/`apps[]` + `linkedGroups`).
 - **`package.json`** — `npm test`, `npm run deploy`, `npm run all` (all sites, then all apps); one runtime dependency, `basic-ftp`.
 - **`.github/workflows/cli-ci.yml`** — builds the C# CLI and smoke-tests `--version`. There is no CI deploy workflow; deploys run from the dev box.
-- **`test/`** — the node:test suite (`npm test`): `linked.test.js`, `stamp.test.js`, `log.test.js`.
+- **`test/`** — the node:test suite (`npm test`): `linked.test.js`, `stamp.test.js`, `log.test.js`. **`MindAttic.Deploy.Cli.Tests/`** — the C# CLI's tests.
 - **`scripts/publish.ps1`, `scripts/ensure-fresh.ps1`** — CLI publish + freshness helpers.
-- **`tools/codex.ps1`** — Codex doctor + digest CLI; **`tools/build-readme.ps1`** — regenerates `README.htm` from `README.md`.
+- **`tools/codex.ps1`** — Codex doctor + digest CLI.
+- **`run.ps1` / `run.bat`** — the shared run menu; Redeploy installs a Release build of the CLI, flat, to `<Release folder>\MindAttic.Deploy` (`R:\Apps\MindAttic.Deploy` on the dev box, MAT-T550).
 
 ### 4.2 Domain model (NOUNS)
 - **SiteProfile** — a verbatim root site (`slug`, `sourceDir`, `ftpRemotePath`, `files[]` or `uploadDir: true` (recursive, non-destructive tree upload), `stampFile`, optional `pinFiles[]`, `preDeploy[]`). Uploaded as-is. Each linked-group site uploads only its `index.htm`.
@@ -89,7 +90,7 @@ One pipeline that FTPS-deploys the MindAttic root sites (the four sites and the 
   8. **FTP** — the committed pages upload in group order over one connection (no second stamp), reconnecting before the next site if an upload closed it; a failing site does not stop the others; the exit code is non-zero if any failed. `--sites` deploys non-member sites after the group. The summary reports whether the repo is clean and in sync with `origin/main`.
 
   `--dry-run` changes nothing (no fetch, pin edit, hook, stamp, commit, tag, push, FTP connect or upload) and prints the whole plan; gates that would abort print `[WOULD ABORT]`. `--with-tests` (runs `<cdnSubpath>/tests`) is accepted only on a linked deploy.
-- **App deploy** (`runAppMode` / `deployOneApp`) — run `preDeploy`, `git add` `stageOnly`, commit if staged, push `branch` to fire the project's workflow; disabled apps print their note and exit 0.
+- **App deploy** (`runAppMode` / `deployOneApp`) — run `preDeploy`, `git add` `stageOnly`, commit if staged, push `branch` to fire the project's workflow; disabled apps print their note and exit 0 (today every app is disabled). For an enabled app `--dry-run` skips only the commit and push: the hooks still run and the `git add` is real.
 - **preDeploy hooks** (`executePreDeploy`) — `runPackagePull` (git pull in the linked package's `sourceDir`, read from `projects.json`), `runPowershellHook`, `runDotnetBuildHook`.
 - **Credential load** — the C# CLI (`DeployRunner.RunNode`) reads MindAttic.Vault (`FtpCredentialStore.Default.TryGetJson()`, `%APPDATA%\MindAttic\Ftp\ftp.json`) and, when it has content, passes it to node as `MINDATTIC_FTP_JSON`; `loadFtpSettings` in `src/deploy.js` resolves `MINDATTIC_FTP_JSON` env → `secrets/ftp.json`; FTPS via `accessFtp`.
 - **Run log** (`src/log.js`) — every engine run writes to the `MindAttic.Log.db` Vault assigns this app (`%APPDATA%\MindAttic\Logging\MindAttic.Deploy`), Application and Component `MindAttic.Deploy`: the start (version, command line), each site (host, path, commit, files sent and failed, dry run or live, outcome, duration), each linked and app deploy, disabled apps, failed optional hooks, refused command lines, unhandled exceptions, and the exit code. Serilog is .NET only, so the engine writes the shared schema through `node:sqlite`. The C# CLI (`Services/DeployLog.cs`) logs its own start, menu picks, node runs, failures, Ctrl+C and exit code to the same database through Serilog, under one CorrelationId with the engine runs it starts (`MINDATTIC_DEPLOY_RUN`). Each engine row is written as it is logged; a missing or locked database gives one line on stderr and the deploy goes on. Every text is redacted, and an unexpected argument is logged without its value. `MINDATTIC_DEPLOY_LOG_DB` points the log at another file (tests).
@@ -118,7 +119,7 @@ FTP credentials resolve MindAttic.Vault (C# CLI only, per [HOUSE-LAW-3](../../Mi
 The sites load shared assets from `MindAttic.Components` on jsDelivr (`gh/mindattic/MindAttic.Components@V<n>/web/`) at an immutable whole-number tag, never `@main` (tip-of-tree, non-atomic, cached ~12h). For the linked group that tag is the release tag the deploy publishes, pins in each site's `pinFiles` and verifies byte-exact on the CDN before any upload; a page never pins a tag newer than the published one.
 
 ### M.DPLY-LAW-5 — Apps fire CI; this repo never FTPs an app {#M.DPLY-LAW-5}
-For `apps[]`, the repo's contract ends at `git push <branch>`; the project's own workflow performs the real (Azure) deploy. A disabled app prints its `disabledNote` and exits 0 — it never half-fires.
+For `apps[]`, the repo's contract ends at `git push <branch>`; the project's own workflow performs the real deploy. A disabled app prints its `disabledNote` and exits 0 — it never half-fires.
 
 ### M.DPLY-LAW-6 — Fail loud on unknown input {#M.DPLY-LAW-6}
 `src/deploy.js` rejects an unknown flag, a linked-only modifier used outside a linked deploy (`--no-link` without `--site`/`--sites`, `--with-tests` without `--site <member>`/`--sites`/`--uiux`) and a run with no mode flag — each with usage and exit 2 — rather than guessing at a deploy.
@@ -132,8 +133,8 @@ Evidence from the dev box (Windows 11, Node 24, .NET 10 SDK).
 | Node pipeline flag-validated | ✅ done | `src/deploy.js` rejects unknown flags, misplaced linked modifiers and a run with no mode flag (exit 2); `--help` works. Covered by the `cli:` tests in `test/linked.test.js`. |
 | Linked deploy (`src/linked.js`) | 🟡 partial | `npm test` → 38 tests pass (2026-10-13): split package/sites repos (tag from and on the package repo, pin commit + push in the sites repo, reuse, dirty sites repo and package-touching hook abort), tag math incl. `firstTag`, expansion, flag validation, subpath-aware pin rewrite and URLs, dirty/behind/tag-moved/stray-local-tag/site-outside-repo aborts, pin commit + tag + push with a clean tree after, tag reuse, rejected push + resume, hook touching a file outside the site folders aborts and restores, CDN gate incl. runtime-built base prefixes, dry-run changes nothing, partial FTP failure + reconnect, registry consistency — against a throwaway monorepo with a bare origin, a local stand-in for jsDelivr serving the published tag, and a fake FTP. No real MindAttic.Web release has run yet; the first one publishes `V12`. |
 | FTPS site upload | 🟡 partial | Exercised by real deploys; no automated test against a real host. |
-| App deploy | 🟡 partial | Push-to-branch CI path; no automated test (it would push real branches). |
-| Automated test suite | 🟡 partial | `test/linked.test.js` covers the linked deploy and the CLI flag guards; plain site/app modes and the C# CLI have no automated tests ([rfc/0001-test-harness.md](rfc/0001-test-harness.md)). |
+| App deploy | 🟡 partial | Push-to-branch CI path, with no enabled target since MAT-T297; no automated test (it would push real branches). |
+| Automated test suite | 🟡 partial | `test/linked.test.js` covers the linked deploy and the CLI flag guards; `MindAttic.Deploy.Cli.Tests` covers the CLI's config loading, repo-root resolution and run log; plain site/app deploys have no end-to-end test ([rfc/0001-test-harness.md](rfc/0001-test-harness.md)). |
 
 ## 7. Active frontier {#M.DPLY-§7}
 - **RFC:** [rfc/0001-test-harness.md](rfc/0001-test-harness.md) — extend automated tests to the plain site/app modes and the C# CLI so those behaviors can graduate from 🟡 to ✅.
@@ -151,7 +152,7 @@ A change is **done** when:
 
 ## 9. Glossary {#M.DPLY-§9}
 - **Root site** — a verbatim FTPS-uploaded site (`mindattic.com` root, `mindatticcares.com`, `ryandebraal.com`, plus the `hyperspace`, `idiotproof-replays`, `knowyourmech`, `tabbywasreal` and `onethousandmiles` sub-folders); not templated.
-- **App** — a Blazor / GitHub-Actions deploy target; this repo commits+pushes, CI deploys.
+- **App** — a GitHub-Actions deploy target; this repo commits+pushes, CI deploys. All disabled today.
 - **preDeploy hook** — a step run before upload/push: `package-pull`, `powershell`, or `dotnet-build`.
 - **Mode flag** — one of `--site`, `--sites`, `--uiux`, `--app`, `--apps`; `src/deploy.js` exits 2 without one.
 - **Asset manifest** — `MindAttic.Components/web/assets-manifest.json`, the verified list of package assets the CDN gate checks.
