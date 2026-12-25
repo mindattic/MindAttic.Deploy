@@ -60,10 +60,11 @@ One pipeline that FTPS-deploys the MindAttic root sites (the four sites and the 
 - **`MindAttic.Deploy.Cli/`** — C# console app (`net10.0`, Spectre.Console.Cli, assembly name `MindAttic.Deploy`). A thin front door that shells into the node pipeline (see [`Services/DeployRunner.cs`](../MindAttic.Deploy.Cli/Services/DeployRunner.cs) and [`Services/ProjectRoster.cs`](../MindAttic.Deploy.Cli/Services/ProjectRoster.cs)). Solution: [`MindAttic.Deploy.slnx`](../MindAttic.Deploy.slnx).
 - **`src/deploy.js`** — the pipeline (site / app modes; the linked group runs through `src/linked.js`); FTPS via `basic-ftp`; preDeploy hook runner. A run with no mode flag prints usage and exits 2.
 - **`src/linked.js`** — the linked deploy ([§4.3](#M.DPLY-§4)).
+- **`src/log.js`** — the engine's rows in MindAttic.Log ([§4.3](#M.DPLY-§4), Run log).
 - **`projects.json`** — the registry (`sites[]`/`apps[]` + `linkedGroups`).
 - **`package.json`** — `npm test`, `npm run deploy`, `npm run all` (all sites, then all apps); one runtime dependency, `basic-ftp`.
 - **`.github/workflows/cli-ci.yml`** — builds the C# CLI and smoke-tests `--version`. There is no CI deploy workflow; deploys run from the dev box.
-- **`test/linked.test.js`** — the node:test suite (`npm test`).
+- **`test/`** — the node:test suite (`npm test`): `linked.test.js`, `stamp.test.js`, `log.test.js`.
 - **`scripts/publish.ps1`, `scripts/ensure-fresh.ps1`** — CLI publish + freshness helpers.
 - **`tools/codex.ps1`** — Codex doctor + digest CLI; **`tools/build-readme.ps1`** — regenerates `README.htm` from `README.md`.
 
@@ -91,6 +92,7 @@ One pipeline that FTPS-deploys the MindAttic root sites (the four sites and the 
 - **App deploy** (`runAppMode` / `deployOneApp`) — run `preDeploy`, `git add` `stageOnly`, commit if staged, push `branch` to fire the project's workflow; disabled apps print their note and exit 0.
 - **preDeploy hooks** (`executePreDeploy`) — `runPackagePull` (git pull in the linked package's `sourceDir`, read from `projects.json`), `runPowershellHook`, `runDotnetBuildHook`.
 - **Credential load** — the C# CLI (`DeployRunner.RunNode`) reads MindAttic.Vault (`FtpCredentialStore.Default.TryGetJson()`, `%APPDATA%\MindAttic\Ftp\ftp.json`) and, when it has content, passes it to node as `MINDATTIC_FTP_JSON`; `loadFtpSettings` in `src/deploy.js` resolves `MINDATTIC_FTP_JSON` env → `secrets/ftp.json`; FTPS via `accessFtp`.
+- **Run log** (`src/log.js`) — every engine run writes to the `MindAttic.Log.db` Vault assigns this app (`%APPDATA%\MindAttic\Logging\MindAttic.Deploy`), Application and Component `MindAttic.Deploy`: the start (version, command line), each site (host, path, commit, files sent and failed, dry run or live, outcome, duration), each linked and app deploy, disabled apps, failed optional hooks, refused command lines, unhandled exceptions, and the exit code. Serilog is .NET only, so the engine writes the shared schema through `node:sqlite`. Each row is written as it is logged; a missing or locked database gives one line on stderr and the deploy goes on. Every text is redacted, and an unexpected argument is logged without its value. `MINDATTIC_DEPLOY_LOG_DB` points the log at another file (tests).
 - **CLI dispatch** (`MindAttic.Deploy.Cli`) — `site` (with `--no-link` / `--with-tests`) / `uiux` (alias `package`) / `app` / `all` / `list` / `version` commands; default (no args) is an interactive multi-select menu (`MainMenuCommand`) that runs a linked group once however many of its members are ticked; all shell into `DeployRunner.RunNode`. `ProjectRoster` resolves the repo root and deserializes `projects.json` at startup.
 
 ## 5. The Laws {#M.DPLY-§5}

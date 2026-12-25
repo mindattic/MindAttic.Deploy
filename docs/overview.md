@@ -309,6 +309,10 @@ Optional: `"servername"` (SNI hostname to validate the TLS cert against, when co
 
 Credentials never live in source or in any uploaded file: `secrets/ftp.json` is gitignored and `MINDATTIC_FTP_JSON` is only ever an environment variable or a Vault-backed local file. `MindAttic.Vault` itself is restored from a vendored `.nupkg` in `lib/local-packages/` (git-tracked, via the repo-root `NuGet.config`) since GitHub-hosted CI runners have no access to a developer's local NuGet feed. Bump the vendored `.nupkg` and the CLI's `PackageReference` version together whenever MindAttic.Vault ships a new release.
 
+## Run log
+
+Every engine run writes to `%APPDATA%\MindAttic\Logging\MindAttic.Deploy\MindAttic.Log.db`; read it with the MindAttic.Log Reader. It shows what was deployed where, from which commit, which files were sent, how it ended and how long it took, plus refused command lines and unhandled exceptions. Passwords and tokens are masked. If the log can't be written, the run prints one line on stderr and deploys anyway. Ctrl+C leaves a run's start row without an end row. Set `MINDATTIC_DEPLOY_LOG_DB` to log to another file.
+
 ## Project layout
 
 ```text
@@ -316,8 +320,9 @@ projects.json                    canonical registry: sites[], apps[], linkedGrou
 src/
   deploy.js                      the pipeline (site / app modes); FTPS via basic-ftp; preDeploy hook runner
   linked.js                      the linked deploy (pin, hooks, stamp, commit, tag, push, CDN gate, FTP)
+  log.js                         the engine's rows in MindAttic.Log
 test/
-  linked.test.js                 node:test suite (npm test)
+  *.test.js                      node:test suite (npm test)
 MindAttic.Deploy.Cli/            C# console app (net10.0, Spectre.Console.Cli, assembly name MindAttic.Deploy)
   Commands/                      SiteCommand, UiuxCommand, AppCommand, AllCommand, ListCommand,
                                   VersionCommand, MainMenuCommand (the interactive default)

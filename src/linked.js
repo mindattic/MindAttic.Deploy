@@ -1009,6 +1009,7 @@ async function runLinked(opts, deps) {
         if (!(e instanceof LinkedAbort)) throw e;
         result.ok = false;
         result.aborted = true;
+        result.reason = e.message;
         log(`\n[ABORT] ${e.message}\n        Nothing was uploaded.\n`);
     }
     return result;

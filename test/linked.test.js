@@ -23,6 +23,8 @@ const { spawnSync } = require('child_process');
 const L = require('../src/linked');
 
 const SCRATCH = process.env.TEST_SCRATCH || os.tmpdir();
+// The deploy.js runs below inherit this, so their rows stay out of the real MindAttic.Log.
+process.env.MINDATTIC_DEPLOY_LOG_DB = path.join(fs.mkdtempSync(path.join(SCRATCH, 'deploy-log-')), 'MindAttic.Log.db');
 process.env.GIT_AUTHOR_NAME = process.env.GIT_COMMITTER_NAME = 'Linked Test';
 process.env.GIT_AUTHOR_EMAIL = process.env.GIT_COMMITTER_EMAIL = 'linked@test.invalid';
 

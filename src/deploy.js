@@ -46,8 +46,9 @@ const crypto        = require('crypto');
 const { Readable, Writable } = require('stream');
 const ftp           = require('basic-ftp');
 const { stampIndex } = require('./stamp');
+const { DeployLog, addSecret, describeArgs, commitOf, listed } = require('./log');
 
-const repoRoot     = path.resolve(__dirname, '..');
+const repoRoot    = path.resolve(__dirname, '..');
 const projectsPath = path.join(repoRoot, 'projects.json');
 const secretsPath  = path.join(repoRoot, 'secrets', 'ftp.json');
 
@@ -59,6 +60,20 @@ const argv = process.argv.slice(2).flatMap((a) => {
     }
     return [a];
 });
+
+// Flags that take a value; the parser below and the log's command line both need them.
+const VALUE_FLAGS = new Set(['site', 'app']);
+
+const log = new DeployLog();
+log.watchProcess();
+log.info('Engine', `deploy.js ${require('../package.json').version} started: ${describeArgs(argv, VALUE_FLAGS) || '(no arguments)'}`);
+
+// Refuses the command line: the row says why, stderr says it with `text`, exit 2 = usage error.
+function refuse(why, text) {
+    log.warn('Engine', `Refused, nothing deployed: ${why}`);
+    process.stderr.write(text);
+    process.exit(2);
+}
 
 const USAGE = `\
 deploy.js -- two pipelines under one roof (sites / apps).
@@ -93,24 +108,20 @@ const KNOWN_FLAGS = new Set([
     'uiux', 'package', 'no-link', 'with-tests',
     'help',
 ]);
-const VALUE_FLAGS = new Set(['site', 'app']);
 for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
     if (a.startsWith('--')) {
         const name = a.slice(2);
         if (!KNOWN_FLAGS.has(name)) {
-            process.stderr.write(`deploy.js: unknown flag --${name}\n\n${USAGE}`);
-            process.exit(2);
+            refuse(`unknown flag --${name}`, `deploy.js: unknown flag --${name}\n\n${USAGE}`);
         }
         if (VALUE_FLAGS.has(name)) i++;
     } else if (a.startsWith('-') && a !== '-') {
-        process.stderr.write(`deploy.js: unknown flag ${a}\n\n${USAGE}`);
-        process.exit(2);
+        refuse(`unknown flag ${a}`, `deploy.js: unknown flag ${a}\n\n${USAGE}`);
     } else {
         // A stray positional (e.g. `--sites mindattic.com`, meaning `--site mindattic.com`) would otherwise
         // be ignored and the run would deploy EVERY site.
-        process.stderr.write(`deploy.js: unexpected argument '${a}' (only --site and --app take a value)\n\n${USAGE}`);
-        process.exit(2);
+        refuse('unexpected argument', `deploy.js: unexpected argument '${a}' (only --site and --app take a value)\n\n${USAGE}`);
     }
 }
 
@@ -143,32 +154,27 @@ try {
     noLink          = boolFlag('no-link');
     withTests       = boolFlag('with-tests');
 } catch (e) {
-    process.stderr.write(`deploy.js: ${e.message}\n`);
-    process.exit(2);
+    refuse('a flag is missing its value', `deploy.js: ${e.message}\n`);
 }
 
 // Linked-deploy modifiers are meaningless on their own; reject them instead of silently ignoring them
 // (e.g. `--no-link` in app mode would otherwise look like it did something).
 if (noLink && !siteSlug && !allSites) {
-    process.stderr.write(`deploy.js: --no-link only applies with --site <slug> or --sites.\n`);
-    process.exit(2);
+    refuse('--no-link without a site flag', `deploy.js: --no-link only applies with --site <slug> or --sites.\n`);
 }
 if (withTests && !siteSlug && !allSites && !uiuxMode) {
-    process.stderr.write(`deploy.js: --with-tests only applies to a linked deploy (--site <member>, --sites or --uiux).\n`);
-    process.exit(2);
+    refuse('--with-tests without a linked deploy', `deploy.js: --with-tests only applies to a linked deploy (--site <member>, --sites or --uiux).\n`);
 }
 
 // Site and app modes are separate runs; main() would silently drop the site flags if both were given.
 if ((siteSlug || allSites || uiuxMode) && (appSlug || allApps)) {
-    process.stderr.write(`deploy.js: site flags (--site/--sites/--uiux) and app flags (--app/--apps) cannot be combined; run them separately.\n`);
-    process.exit(2);
+    refuse('site and app flags together', `deploy.js: site flags (--site/--sites/--uiux) and app flags (--app/--apps) cannot be combined; run them separately.\n`);
 }
 
 // No mode flag: there is no default pipeline, so refuse rather than guess.
 // Exit 2 = usage error, same as an unknown flag.
 if (!siteSlug && !allSites && !uiuxMode && !appSlug && !allApps) {
-    process.stderr.write(`deploy.js: no mode given (use --site, --sites, --uiux, --app or --apps).\n\n${USAGE}`);
-    process.exit(2);
+    refuse('no mode given', `deploy.js: no mode given (use --site, --sites, --uiux, --app or --apps).\n\n${USAGE}`);
 }
 
 // Single FTPS connect path for site mode and the linked deploy. Validates the
@@ -193,7 +199,17 @@ function accessFtp(client, ftpCfg) {
     });
 }
 
+// The FTP host, once the settings are read; rows name it. A plain dry run never reads them.
+let ftpHost = null;
+
 function loadFtpSettings() {
+    const cfg = readFtpSettings();
+    addSecret(cfg?.password);
+    ftpHost = cfg?.host || null;
+    return cfg;
+}
+
+function readFtpSettings() {
     if (process.env.MINDATTIC_FTP_JSON) {
         try { return JSON.parse(process.env.MINDATTIC_FTP_JSON); }
         catch (e) { throw new Error('MINDATTIC_FTP_JSON env var is not valid JSON: ' + e.message); }
@@ -307,12 +323,39 @@ async function executePreDeploy(profile, opts = {}) {
             }
         } catch (e) {
             if (required) throw e;
+            log.warn('Hook', `Optional ${hook.kind} hook of ${profile.slug} failed, the deploy went on: ${e.message}`, { error: e });
             process.stdout.write(`  [hook] (optional) ${e.message} -- continuing\n`);
         }
     }
 }
 
+// One site, logged: what was sent where, from which commit, how it ended and how long it took. This pipeline
+// never deletes a remote file, so `deleted` is always 0.
 async function deployOneSite(client, site, opts = {}) {
+    const started = Date.now();
+    const mode = dryRun ? 'dry run' : 'live';
+    const target = `${ftpHost || ''}${site.ftpRemotePath || '/'}`;
+    const seen = { sent: [], failed: [] };
+    const facts = () => ({
+        site: site.slug, mode, host: ftpHost, remotePath: site.ftpRemotePath || '/', commit: commitOf(repoRoot, site.sourceDir),
+        sent: listed(seen.sent), failed: listed(seen.failed), deleted: 0, seconds: log.secondsSince(started),
+    });
+    log.info('Site', `Site ${site.slug} (${mode}) -> ${target}: started`);
+    try {
+        const r = await sendSite(client, site, opts, seen);
+        const p = facts();
+        const what = dryRun ? 'nothing sent' : `${r.uploaded} file(s) sent, ${r.failed} failed, 0 deleted`;
+        log[r.failed ? 'error' : 'info']('Site', `Site ${site.slug} (${mode}) -> ${target}: ${r.failed ? 'FAILED' : 'ok'}, ${what}, commit ${p.commit || 'unknown'}, ${p.seconds} s`, { properties: p });
+        return r;
+    } catch (e) {
+        const p = facts();
+        log.error('Site', `Site ${site.slug} (${mode}) -> ${target}: FAILED after ${p.seconds} s: ${e.message}`, { error: e, properties: p });
+        throw e;
+    }
+}
+
+// `seen` collects the names of the files sent, and of the failed ones with the reason.
+async function sendSite(client, site, opts, seen) {
     const sourceDir = path.resolve(repoRoot, site.sourceDir);
     if (!fs.existsSync(sourceDir)) {
         throw new Error(`sourceDir not found for site '${site.slug}': ${sourceDir}`);
@@ -341,12 +384,13 @@ async function deployOneSite(client, site, opts = {}) {
     // uploadFromDir overwrites matching files and adds new ones but never
     // deletes remote files absent locally.
     if (site.uploadDir && site.changedOnly) {
-        return uploadChangedTree(client, site, sourceDir, remoteDir);
+        return uploadChangedTree(client, site, sourceDir, remoteDir, seen);
     }
     if (site.uploadDir) {
-        const countLocal = (dir) => fs.readdirSync(dir, { withFileTypes: true })
-            .reduce((n, e) => n + (e.isDirectory() ? countLocal(path.join(dir, e.name)) : 1), 0);
-        const total = countLocal(sourceDir);
+        const listLocal = (dir, base) => fs.readdirSync(dir, { withFileTypes: true })
+            .flatMap((e) => (e.isDirectory() ? listLocal(path.join(dir, e.name), `${base}${e.name}/`) : [base + e.name]));
+        const names = listLocal(sourceDir, '');
+        const total = names.length;
         if (dryRun) {
             process.stdout.write(`  [ftp]   (dry-run) would recursively upload ${total} file(s) ${sourceDir} -> ${remoteDir}\n`);
             return { uploaded: 0, failed: 0 };
@@ -355,8 +399,10 @@ async function deployOneSite(client, site, opts = {}) {
             await client.ensureDir(remoteDir);
             await client.uploadFromDir(sourceDir, remoteDir);
             process.stdout.write(`  [ok]   recursively uploaded ${total} file(s) -> ${remoteDir}\n`);
+            seen.sent = names;
             return { uploaded: total, failed: 0 };
         } catch (e) {
+            seen.failed.push(`recursive upload: ${e.message}`);
             process.stdout.write(`  [FAIL] recursive upload ${e.message}\n`);
             return { uploaded: 0, failed: 1 };
         }
@@ -401,7 +447,9 @@ async function deployOneSite(client, site, opts = {}) {
             const remoteShown = remoteDir === '/' ? `/${f}` : `${remoteDir}/${f}`;
             process.stdout.write(`  [ok]   ${f.padEnd(24)} ${String(size).padStart(7)} bytes -> ${remoteShown}\n`);
             uploaded++;
+            seen.sent.push(f);
         } catch (e) {
+            seen.failed.push(`${f}: ${e.message}`);
             process.stdout.write(`  [FAIL] ${f.padEnd(24)} ${e.message}\n`);
             failed++;
         }
@@ -442,7 +490,7 @@ async function downloadManifest(client, remoteFile) {
     }
 }
 
-async function uploadChangedTree(client, site, sourceDir, remoteDir) {
+async function uploadChangedTree(client, site, sourceDir, remoteDir, seen) {
     const local = hashTree(sourceDir);
     const total = Object.keys(local).length;
     const remoteFile = `${remoteDir === '/' ? '' : remoteDir}/${MANIFEST_NAME}`;
@@ -475,7 +523,9 @@ async function uploadChangedTree(client, site, sourceDir, remoteDir) {
             next[rel] = local[rel];
             process.stdout.write(`  [ok]   ${rel}\n`);
             uploaded++;
+            seen.sent.push(rel);
         } catch (e) {
+            seen.failed.push(`${rel}: ${e.message}`);
             process.stdout.write(`  [FAIL] ${rel} ${e.message}\n`);
             failed++;
         }
@@ -487,6 +537,7 @@ async function uploadChangedTree(client, site, sourceDir, remoteDir) {
             fs.mkdirSync(path.dirname(cachePath), { recursive: true });
             fs.writeFileSync(cachePath, body, 'utf8');
         } catch (e) {
+            seen.failed.push(`${MANIFEST_NAME}: ${e.message}`);
             process.stdout.write(`  [FAIL] ${MANIFEST_NAME} ${e.message} (the next run re-sends what this one sent)\n`);
             failed++;
         }
@@ -511,7 +562,33 @@ function isRepoArchived(repo) {
     return r.stdout.trim() === 'true';
 }
 
+// One app, logged: disabled, pushed (from which commit) or failed, and how long it took.
 async function deployOneApp(app) {
+    const started = Date.now();
+    const mode = dryRun ? 'dry run' : 'live';
+    const target = `${app.repo}@${app.branch || 'main'}`;
+    const facts = () => ({
+        app: app.slug, mode, repo: app.repo, branch: app.branch || 'main', workflow: app.workflow,
+        commit: commitOf(repoRoot, app.sourceDir, `refs/heads/${app.branch || 'main'}`), seconds: log.secondsSince(started),
+    });
+    if (!app.disabled) log.info('App', `App ${app.slug} (${mode}) -> ${target}: started`);
+    try {
+        const r = await fireApp(app);
+        if (r.disabled) {
+            log.info('App', `App ${app.slug} is disabled, nothing deployed: ${app.disabledNote || 'no note'}`, { properties: { app: app.slug, mode, disabled: true } });
+        } else {
+            const p = facts();
+            log.info('App', `App ${app.slug} (${mode}) -> ${target}: ${r.fired ? 'pushed, GitHub Actions deploys it' : 'ok, nothing pushed'}, commit ${p.commit || 'unknown'}, ${p.seconds} s`, { properties: p });
+        }
+        return r;
+    } catch (e) {
+        const p = facts();
+        log.error('App', `App ${app.slug} (${mode}) -> ${target}: FAILED after ${p.seconds} s: ${e.message}`, { error: e, properties: p });
+        throw e;
+    }
+}
+
+async function fireApp(app) {
     const sourceDir = path.resolve(repoRoot, app.sourceDir);
     process.stdout.write(`\nApp: ${app.slug}  (${sourceDir} -> ${app.repo}@${app.branch})\n`);
 
@@ -593,6 +670,7 @@ async function runAppMode(config) {
         const skipped = apps.filter((a) => a.disabled).map((a) => a.slug);
         targets = apps.filter((a) => !a.disabled);
         if (skipped.length > 0) {
+            log.info('App', `Skipped ${skipped.length} disabled app(s): ${skipped.join(', ')}`);
             process.stdout.write(`\nSkipping ${skipped.length} disabled app(s): ${skipped.join(', ')}  [pass --include-disabled to surface their notes]\n`);
         }
         if (targets.length === 0) {
@@ -668,6 +746,10 @@ async function runSiteMode(config, targetsOverride) {
 // Linked group (MindAttic.Components + ryandebraal.com + mindatticcares.com + Hyperspace + mindattic.com): see src/linked.js.
 async function runLinkedMode(config, plan) {
     const linked = require('./linked');
+    const started = Date.now();
+    const mode = dryRun ? 'dry run' : 'live';
+    const name = `Linked deploy ${plan.groupName} (${mode})`;
+    log.info('Linked', `${name}: started, sites ${plan.sites.map((s) => s.slug).join(', ')}`);
     const result = await linked.runLinked(
         { config, plan, dryRun, withTests, repoRoot },
         {
@@ -681,6 +763,18 @@ async function runLinkedMode(config, plan) {
             loadFtpSettings,
         }
     );
+    const seconds = log.secondsSince(started);
+    const bad = result.sites.filter((s) => s.error || s.failed).map((s) => s.slug);
+    const outcome = result.aborted ? `ABORTED, nothing uploaded: ${result.reason}`
+        : bad.length ? `${bad.length} site(s) FAILED: ${bad.join(', ')}`
+        : dryRun && result.wouldAbort.length ? `${result.wouldAbort.length} gate(s) would abort a real run`
+        : 'ok';
+    log[result.ok ? 'info' : 'error']('Linked', `${name}: ${outcome}; tag ${result.tag || 'none'}, ${seconds} s`, {
+        properties: {
+            group: plan.groupName, mode, tag: result.tag, reused: result.reused, commit: result.commit, commits: result.commits,
+            sites: result.sites, wouldAbort: result.wouldAbort, seconds,
+        },
+    });
     if (!result.ok) process.exit(1);
 }
 
@@ -692,7 +786,10 @@ async function main() {
     } else {
         // Mode flags were validated at startup, so this is --site / --sites / --uiux.
         const plan = require('./linked').planTargets(config, { siteSlug, allSites, uiux: uiuxMode, noLink });
-        for (const w of plan.warnings) process.stdout.write(`\n  [WARN] ${w}\n`);
+        for (const w of plan.warnings) {
+            log.warn('Site', w);
+            process.stdout.write(`\n  [WARN] ${w}\n`);
+        }
         if (plan.kind !== 'linked' && withTests) {
             throw new Error('--with-tests only applies to a linked deploy; this run is a plain site deploy (non-member site or --no-link).');
         }
@@ -702,6 +799,7 @@ async function main() {
 }
 
 main().catch((e) => {
+    log.error('Engine', `Run failed: ${e.message}`, { error: e });
     process.stderr.write(`deploy.js: ${e.message}\n`);
     process.exit(1);
 });
