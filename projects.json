@@ -9,7 +9,8 @@
       "branch":        "main",
       "workflow":      "azure-deploy.yml",
       "$comment":      "Re-enabled 2026-11-17 (owner request, PRS-T1005 / M.DPLY-T27) after the 2026-08-23 retirement: Prose.Hub's hosted mode (Hosting:Mode=Public, PRS-T1004: login + TOTP for everything) deploys to the Windows App Service `mindattic-prose` from Prose's own .github/workflows/azure-deploy.yml with GitHub OIDC (app registration `prose-github`). That workflow runs only for changes under src/, lib/local-packages/, NuGet.config or the workflow itself; a push that touches none of them deploys nothing (dispatch the workflow by hand then).",
-      "disabled":      false,
+      "disabled":      true,
+      "disabledNote":  "Azure decommissioned (MAT-T297): the App Service `mindattic-prose` no longer exists. Set disabled:false once Prose has a non-Azure deploy mechanism.",
       "stageOnly":     [],
       "preDeploy": [
         { "kind": "dotnet-build", "project": "../Prose/src/Prose.Hub/Prose.Hub.csproj", "configuration": "Release", "required": true }
@@ -34,7 +35,8 @@
       "repo":          "mindattic/TaxRateCollector",
       "branch":        "main",
       "workflow":      "azure-deploy.yml",
-      "disabled":      false,
+      "disabled":      true,
+      "disabledNote":  "Azure decommissioned (MAT-T297): TaxRateCollector's Azure App Service no longer exists. Set disabled:false once it has a non-Azure deploy mechanism.",
       "stageOnly":     [],
       "preDeploy": [
         { "kind": "dotnet-build", "project": "../TaxRateCollector/TaxRateCollector.Blazor/TaxRateCollector.Blazor.csproj", "configuration": "Release", "required": true }
@@ -47,7 +49,8 @@
       "branch":        "main",
       "workflow":      "azure-deploy.yml",
       "$comment":      "Enabled 2026-11-19 (TT-T48 / M.DPLY-T29): ThinkTank's .github/workflows/azure-deploy.yml deploys ThinkTank.Blazor to the Windows App Service `mindattic-thinktank` (plan ASP-MyApps-99fe) with GitHub OIDC (app registration `gh-mindattic-webapps-deploy`), then smoke-tests /healthz, /healthz/db, /login and that signed-out requests are refused. Pushes that touch only docs, tests or Markdown deploy nothing (dispatch the workflow by hand then).",
-      "disabled":      false,
+      "disabled":      true,
+      "disabledNote":  "Azure decommissioned (MAT-T297): the App Service `mindattic-thinktank` no longer exists. Set disabled:false once ThinkTank has a non-Azure deploy mechanism.",
       "stageOnly":     [],
       "preDeploy": [
         { "kind": "dotnet-build", "project": "../ThinkTank/ThinkTank.Blazor/ThinkTank.Blazor.csproj", "configuration": "Release", "required": true }
@@ -59,7 +62,8 @@
       "repo":          "mindattic/Tutor",
       "branch":        "main",
       "workflow":      "azure-deploy.yml",
-      "disabled":      false,
+      "disabled":      true,
+      "disabledNote":  "Azure decommissioned (MAT-T297): Tutor's Azure App Service no longer exists. Set disabled:false once it has a non-Azure deploy mechanism.",
       "stageOnly":     [],
       "preDeploy": [
         { "kind": "dotnet-build", "project": "../Tutor/Tutor.Blazor/Tutor.Blazor.csproj", "configuration": "Release", "required": true }
@@ -106,7 +110,8 @@
       "repo":          "mindattic/IdeaCms",
       "branch":        "main",
       "workflow":      "azure-deploy.yml",
-      "disabled":      false,
+      "disabled":      true,
+      "disabledNote":  "Azure decommissioned (MAT-T297): IdeaCms's Azure App Service no longer exists. Set disabled:false once it has a non-Azure deploy mechanism.",
       "stageOnly":     [],
       "preDeploy": [
         { "kind": "dotnet-build", "project": "../IdeaCms/src/IdeaCms.Blazor/IdeaCms.Blazor.csproj", "configuration": "Release", "required": true }

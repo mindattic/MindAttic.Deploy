@@ -513,15 +513,16 @@ function isRepoArchived(repo) {
 
 async function deployOneApp(app) {
     const sourceDir = path.resolve(repoRoot, app.sourceDir);
-    if (!fs.existsSync(sourceDir)) {
-        throw new Error(`sourceDir not found for app '${app.slug}': ${sourceDir}`);
-    }
-
     process.stdout.write(`\nApp: ${app.slug}  (${sourceDir} -> ${app.repo}@${app.branch})\n`);
 
+    // Before the sourceDir check: a disabled app whose folder isn't cloned still prints its note.
     if (app.disabled) {
         process.stdout.write(`  [disabled] ${app.disabledNote || 'Deploy profile is disabled.'}\n`);
         return { fired: false, disabled: true };
+    }
+
+    if (!fs.existsSync(sourceDir)) {
+        throw new Error(`sourceDir not found for app '${app.slug}': ${sourceDir}`);
     }
 
     // Generic preflight (MAT-T26 sweep / M.DPLY-T18): an enabled app whose target repo has since
